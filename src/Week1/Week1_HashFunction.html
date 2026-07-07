@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12 Week Cybersecurity Journey - Week 1: Hash Functions</title>
+
+<style>
+body{
+    font-family: Arial, Helvetica, sans-serif;
+    background:#f4f6f8;
+    color:#333;
+    margin:0;
+    padding:0;
+    line-height:1.6;
+}
+
+.container{
+    width:90%;
+    max-width:1100px;
+    margin:30px auto;
+    background:#fff;
+    padding:40px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,.1);
+}
+
+h1{
+    color:#003366;
+    border-bottom:3px solid #007acc;
+    padding-bottom:10px;
+}
+
+h2{
+    color:#005a9c;
+    margin-top:40px;
+}
+
+h3{
+    color:#006699;
+}
+
+code{
+    background:#f0f0f0;
+    padding:2px 6px;
+    border-radius:4px;
+}
+
+pre{
+    background:#272822;
+    color:#f8f8f2;
+    padding:15px;
+    overflow:auto;
+    border-radius:6px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+table,th,td{
+    border:1px solid #ccc;
+}
+
+th{
+    background:#007acc;
+    color:white;
+    padding:10px;
+}
+
+td{
+    padding:10px;
+}
+
+.note{
+    background:#fff8dc;
+    border-left:5px solid orange;
+    padding:15px;
+    margin:20px 0;
+}
+
+.success{
+    background:#e8f5e9;
+    border-left:5px solid green;
+    padding:15px;
+    margin:20px 0;
+}
+
+footer{
+    margin-top:50px;
+    text-align:center;
+    color:#666;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>12 Week Cybersecurity Journey</h1>
+<h2>Week 1 – Hash Functions (SHA-256 using wolfSSL)</h2>
+
+<hr>
+
+<h2>Objective</h2>
+
+<p>
+The objective of Week 1 was to understand cryptographic hash functions,
+their security properties, and implement SHA-256 using the wolfSSL
+cryptographic library (wolfCrypt).
+</p>
+
+<hr>
+
+<h2>Topics Covered</h2>
+
+<ul>
+<li>Introduction to Cryptography</li>
+<li>Security Goals</li>
+<ul>
+<li>Confidentiality</li>
+<li>Integrity</li>
+<li>Authentication</li>
+<li>Non-repudiation</li>
+</ul>
+
+<li>Hash Functions</li>
+<ul>
+<li>SHA-1 (Historical)</li>
+<li>SHA-256</li>
+<li>SHA-384</li>
+<li>SHA-512</li>
+</ul>
+
+<li>Security Concepts</li>
+<ul>
+<li>One-way Functions</li>
+<li>Collision Resistance</li>
+<li>Preimage Resistance</li>
+<li>Avalanche Effect</li>
+</ul>
+
+</ul>
+
+<hr>
+
+<h2>What is a Hash Function?</h2>
+
+<p>
+
+A cryptographic hash function converts input data of any size into a fixed
+length output called a <strong>hash</strong> or <strong>digest</strong>.
+
+</p>
+
+<pre>
+Input
+
+hello
+
+↓
+
+SHA-256
+
+↓
+
+2cf24dba5fb0a30e26e83b2ac5b9e29e...
+</pre>
+
+<p>
+
+Regardless of whether the input is a single word or a 10 GB file,
+SHA-256 always produces a 256-bit (32-byte) digest.
+
+</p>
+
+<hr>
+
+<h2>Environment Setup</h2>
+
+<p>
+
+wolfSSL source code was downloaded and compiled.
+
+</p>
+
+<pre>
+./autogen.sh
+./configure
+make
+</pre>
+
+<h3>Purpose of Each Command</h3>
+
+<table>
+
+<tr>
+<th>Command</th>
+<th>Description</th>
+</tr>
+
+<tr>
+<td>./autogen.sh</td>
+<td>Generates the build system files.</td>
+</tr>
+
+<tr>
+<td>./configure</td>
+<td>Checks compiler, operating system and required libraries.</td>
+</tr>
+
+<tr>
+<td>make</td>
+<td>Compiles wolfSSL, wolfCrypt and example applications.</td>
+</tr>
+
+</table>
+
+<div class="success">
+
+The build completed successfully and generated the wolfSSL library,
+example programs and test applications.
+
+</div>
+
+<hr>
+
+<h2>Project Structure</h2>
+
+<pre>
+12WeekCyberSecurityJourney/
+
+├── thirdparty/
+│      └── wolfssl-5.9.2/
+│
+└── src/
+       └── Week1/
+              └── sha256_hello.c
+</pre>
+
+<hr>
+
+<h2>Implementation</h2>
+
+<p>
+
+The program performs the following operations.
+
+</p>
+
+<pre>
+Input String
+
+↓
+
+Initialize SHA-256 Context
+
+↓
+
+Update Hash
+
+↓
+
+Finalize Hash
+
+↓
+
+Print Digest
+</pre>
+
+<h3>Main wolfSSL Functions</h3>
+
+<table>
+
+<tr>
+<th>Function</th>
+<th>Purpose</th>
+</tr>
+
+<tr>
+<td>wc_InitSha256()</td>
+<td>Initializes the SHA-256 context.</td>
+</tr>
+
+<tr>
+<td>wc_Sha256Update()</td>
+<td>Feeds data into the hashing algorithm.</td>
+</tr>
+
+<tr>
+<td>wc_Sha256Final()</td>
+<td>Generates the final 32-byte hash.</td>
+</tr>
+
+</table>
+
+<hr>
+
+<h2>Compilation</h2>
+
+<pre>
+gcc sha256_hello.c \
+-I/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2 \
+-L/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
+-lwolfssl \
+-o sha256_hello
+</pre>
+
+<h3>Compiler Flags</h3>
+
+<table>
+
+<tr>
+<th>Option</th>
+<th>Purpose</th>
+</tr>
+
+<tr>
+<td>-I</td>
+<td>Location of wolfSSL header files.</td>
+</tr>
+
+<tr>
+<td>-L</td>
+<td>Location of compiled wolfSSL library.</td>
+</tr>
+
+<tr>
+<td>-lwolfssl</td>
+<td>Links the application with wolfSSL.</td>
+</tr>
+
+<tr>
+<td>-o</td>
+<td>Name of executable.</td>
+</tr>
+
+</table>
+
+<hr>
+
+<h2>Running the Program</h2>
+
+<p>
+
+Since wolfSSL was built locally, the library path must be exported.
+
+</p>
+
+<pre>
+export LD_LIBRARY_PATH=/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs:$LD_LIBRARY_PATH
+
+./sha256_hello
+</pre>
+
+<h3>Program Output</h3>
+
+<pre>
+Message : hello
+
+SHA-256 :
+
+2cf24dba5fb0a30e26e83b2ac5b9e29e...
+</pre>
+
+<div class="success">
+
+The output confirms that SHA-256 was successfully computed using wolfSSL.
+
+</div>
+
+<hr>
+
+<h2>Hashing Files</h2>
+
+<h3>Create a File</h3>
+
+<pre>
+echo "Cybersecurity" > file1.txt
+</pre>
+
+<h3>Generate SHA-256</h3>
+
+<pre>
+sha256sum file1.txt
+</pre>
+
+<h3>Modify the File</h3>
+
+<pre>
+echo "Cybersecurity!" > file1.txt
+</pre>
+
+<h3>Generate SHA-256 Again</h3>
+
+<pre>
+sha256sum file1.txt
+</pre>
+
+<div class="note">
+
+Even though only one character changed, the resulting SHA-256 hash became
+completely different.
+
+</div>
+
+<hr>
+
+<h2>Key Cryptographic Concepts</h2>
+
+<table>
+
+<tr>
+<th>Concept</th>
+<th>Description</th>
+</tr>
+
+<tr>
+<td>One-way Function</td>
+<td>Computing the hash is easy, reversing it is computationally infeasible.</td>
+</tr>
+
+<tr>
+<td>Preimage Resistance</td>
+<td>Given a hash, finding an input that produces it is computationally infeasible.</td>
+</tr>
+
+<tr>
+<td>Collision Resistance</td>
+<td>Finding two different inputs with the same SHA-256 hash is computationally infeasible.</td>
+</tr>
+
+<tr>
+<td>Avalanche Effect</td>
+<td>A tiny change in input produces a significantly different output hash.</td>
+</tr>
+
+<tr>
+<td>Integrity</td>
+<td>Hashes verify whether data has been modified.</td>
+</tr>
+
+</table>
+
+<hr>
+
+<h2>Hands-on Summary</h2>
+
+<ul>
+
+<li>✔ Built wolfSSL from source.</li>
+
+<li>✔ Created a SHA-256 hashing program in C.</li>
+
+<li>✔ Compiled and linked against wolfSSL.</li>
+
+<li>✔ Generated SHA-256 hash for the string <code>"hello"</code>.</li>
+
+<li>✔ Generated SHA-256 hashes for files.</li>
+
+<li>✔ Verified the avalanche effect by modifying file contents.</li>
+
+</ul>
+
+<hr>
+
+<h2>Learning Outcome</h2>
+
+<p>
+
+By the end of Week 1, I understood how cryptographic hash functions work,
+implemented SHA-256 using the wolfSSL API, learned how to compile programs
+against an external cryptographic library, and demonstrated how hashes are
+used to verify data integrity. I also gained a practical understanding of
+one-way functions, collision resistance, preimage resistance, and the
+avalanche effect.
+
+</p>
+
+<footer>
+
+<b>12 Week Cybersecurity Journey</b><br>
+Week 1 Documentation - Hash Functions using wolfSSL
+
+</footer>
+
+</div>
+
+</body>
+</html>
