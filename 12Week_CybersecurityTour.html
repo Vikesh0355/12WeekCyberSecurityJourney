@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cryptography -> PKI -> TLS -> wolfSSL Learning Roadmap</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --panel-2: #1a2347;
+      --text: #e8ecff;
+      --muted: #b7c0ea;
+      --accent: #7aa2ff;
+      --accent-2: #8ef0c9;
+      --border: #2a376b;
+      --shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #0b1020 0%, #101735 100%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      width: min(1100px, 92%);
+      margin: 0 auto;
+      padding: 32px 0 64px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #18234a 0%, #0f1733 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+    }
+
+    h1, h2, h3, h4 {
+      margin-top: 0;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      margin-bottom: 14px;
+      color: var(--accent-2);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    h3 {
+      font-size: 1.2rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    p {
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .goal-box,
+    .schedule,
+    .success,
+    .capstone,
+    .phase {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+
+    .week {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    ul {
+      margin: 10px 0 14px 20px;
+      color: var(--text);
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    .tag {
+      display: inline-block;
+      background: rgba(122, 162, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(122, 162, 255, 0.35);
+      padding: 6px 10px;
+      border-radius: 999px;
+      margin: 4px 6px 4px 0;
+      font-size: 0.9rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .small-note {
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      margin-top: 28px;
+      font-size: 0.95rem;
+    }
+
+    @media (max-width: 800px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+
+      header,
+      .goal-box,
+      .schedule,
+      .success,
+      .capstone,
+      .phase,
+      .week {
+        padding: 18px;
+      }
+
+      h1 {
+        font-size: 1.6rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Cryptography -> PKI -> TLS -> wolfSSL Learning Roadmap</h1>
+      <p>
+        A structured 12-week roadmap to build strong foundations in cryptography,
+        public key infrastructure, TLS, and practical wolfSSL/wolfCrypt usage.
+      </p>
+    </header>
+
+    <section class="goal-box">
+      <h2>Goal</h2>
+      <p>By the end of this roadmap, you should be able to:</p>
+      <div>
+        <span class="tag">Explain major cryptographic algorithms</span>
+        <span class="tag">Know when and why each algorithm is used</span>
+        <span class="tag">Understand certificates and PKI</span>
+        <span class="tag">Analyze TLS 1.2 and TLS 1.3 handshakes</span>
+        <span class="tag">Use wolfCrypt APIs</span>
+        <span class="tag">Use wolfSSL APIs</span>
+        <span class="tag">Debug TLS issues</span>
+        <span class="tag">Read wolfSSL docs and source confidently</span>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h2>Phase 1: Cryptographic Foundations (Weeks 1-4)</h2>
+
+      <div class="week">
+        <h3>Week 1: Hash Functions</h3>
+        <p><strong>Topics:</strong> What is cryptography? Security goals: confidentiality, integrity, authentication, non-repudiation.</p>
+        <p><strong>Hash Functions:</strong></p>
+        <ul>
+          <li>SHA-1 (historical)</li>
+          <li>SHA-256</li>
+          <li>SHA-384</li>
+          <li>SHA-512</li>
+        </ul>
+        <p><strong>Concepts:</strong></p>
+        <ul>
+          <li>One-way functions</li>
+          <li>Collision resistance</li>
+          <li>Preimage resistance</li>
+          <li>Avalanche effect</li>
+        </ul>
+        <p><strong>Hands-on:</strong></p>
+        <ul>
+          <li>Implement SHA256("hello")</li>
+          <li>Hash a file</li>
+          <li>Compare hashes of modified files</li>
+        </ul>
+        <p><strong>Outcome:</strong> Explain why hashes cannot be reversed and why hashes detect modification.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 2: Symmetric Encryption</h3>
+        <p><strong>Topics:</strong> Plaintext, ciphertext, encryption, decryption, secret keys.</p>
+        <p><strong>Algorithms:</strong></p>
+        <ul>
+          <li>AES</li>
+          <li>ChaCha20</li>
+        </ul>
+        <p><strong>Modes:</strong></p>
+        <ul>
+          <li>ECB (why not to use)</li>
+          <li>CBC</li>
+          <li>CTR</li>
+        </ul>
+        <p><strong>Hands-on:</strong></p>
+        <ul>
+          <li>Implement AES encrypt</li>
+          <li>Implement AES decrypt</li>
+          <li>Encrypt files</li>
+        </ul>
+        <p><strong>Outcome:</strong> Explain why key sharing is difficult and the difference between hashing and encryption.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 3: Message Authentication</h3>
+        <p><strong>Topics:</strong> Integrity and authentication.</p>
+        <p><strong>Algorithms:</strong></p>
+        <ul>
+          <li>HMAC-SHA256</li>
+          <li>HMAC-SHA384</li>
+          <li>GMAC</li>
+        </ul>
+        <p><strong>Hands-on:</strong></p>
+        <ul>
+          <li>HMAC generation</li>
+          <li>HMAC verification</li>
+        </ul>
+        <p><strong>Outcome:</strong> Explain why encryption alone is insufficient and the difference between a hash and an HMAC.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 4: Authenticated Encryption</h3>
+        <p><strong>Topics:</strong> Confidentiality, integrity, authentication.</p>
+        <p><strong>Algorithms:</strong></p>
+        <ul>
+          <li>AES-GCM</li>
+          <li>ChaCha20-Poly1305</li>
+        </ul>
+        <p><strong>Concepts:</strong></p>
+        <ul>
+          <li>Authentication tag</li>
+          <li>Nonce</li>
+          <li>Replay attacks</li>
+        </ul>
+        <p><strong>Hands-on:</strong> Encrypt and authenticate data.</p>
+        <p><strong>Outcome:</strong> Understand why modern TLS prefers AEAD ciphers.</p>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h2>Phase 2: Public Key Cryptography (Weeks 5-6)</h2>
+
+      <div class="week">
+        <h3>Week 5: Asymmetric Cryptography</h3>
+        <p><strong>Topics:</strong> Public key, private key, key pair.</p>
+        <p><strong>Algorithms:</strong></p>
+        <ul>
+          <li>RSA</li>
+          <li>ECC</li>
+        </ul>
+        <p><strong>Concepts:</strong></p>
+        <ul>
+          <li>Key generation</li>
+          <li>Encryption</li>
+          <li>Decryption</li>
+        </ul>
+        <p><strong>Hands-on:</strong></p>
+        <ul>
+          <li>Generate RSA keys</li>
+          <li>Encrypt messages</li>
+          <li>Decrypt messages</li>
+        </ul>
+        <p><strong>Outcome:</strong> Explain why public keys can be shared and why private keys must remain secret.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 6: Key Exchange</h3>
+        <p><strong>Topics:</strong> Diffie-Hellman and ECDH.</p>
+        <p><strong>Concepts:</strong></p>
+        <ul>
+          <li>Shared secrets</li>
+          <li>Forward secrecy</li>
+        </ul>
+        <p><strong>Hands-on:</strong> Create a shared secret between two parties.</p>
+        <p><strong>Outcome:</strong> Understand how TLS establishes session keys.</p>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h2>Phase 3: Digital Signatures and PKI (Weeks 7-8)</h2>
+
+      <div class="week">
+        <h3>Week 7: Digital Signatures</h3>
+        <p><strong>Algorithms:</strong></p>
+        <ul>
+          <li>RSA signatures</li>
+          <li>ECDSA</li>
+        </ul>
+        <p><strong>Concepts:</strong></p>
+        <ul>
+          <li>Signing</li>
+          <li>Verification</li>
+          <li>Non-repudiation</li>
+        </ul>
+        <p><strong>Hands-on:</strong></p>
+        <ul>
+          <li>Sign a message</li>
+          <li>Verify a signature</li>
+        </ul>
+        <p><strong>Outcome:</strong> Explain why signatures prove authenticity and the difference between encryption and signatures.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 8: Certificates and PKI</h3>
+        <p><strong>Topics:</strong></p>
+        <ul>
+          <li>X.509 certificates</li>
+          <li>Certificate chain</li>
+          <li>Root CA</li>
+          <li>Intermediate CA</li>
+          <li>Leaf certificate</li>
+        </ul>
+        <p><strong>Tools:</strong> OpenSSL</p>
+        <p><strong>Commands:</strong></p>
+        <ul>
+          <li>Generate certificate</li>
+          <li>Inspect certificate</li>
+          <li>Verify certificate chain</li>
+        </ul>
+        <p><strong>Outcome:</strong> Explain how browsers trust websites and why certificates exist.</p>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h2>Phase 4: TLS Deep Dive (Weeks 9-10)</h2>
+
+      <div class="week">
+        <h3>Week 9: TLS 1.2</h3>
+        <p><strong>Topics:</strong> TLS architecture and handshake process.</p>
+        <p><strong>Learn:</strong></p>
+        <ul>
+          <li>ClientHello</li>
+          <li>ServerHello</li>
+          <li>Certificate</li>
+          <li>Key Exchange</li>
+          <li>Finished messages</li>
+        </ul>
+        <p><strong>Hands-on:</strong></p>
+        <ul>
+          <li>Capture traffic with Wireshark</li>
+          <li>Analyze a TLS handshake</li>
+        </ul>
+        <p><strong>Outcome:</strong> Understand every message in a TLS 1.2 handshake.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 10: TLS 1.3</h3>
+        <p><strong>Topics:</strong> TLS 1.3 architecture, cipher suites, forward secrecy.</p>
+        <p><strong>Learn:</strong></p>
+        <ul>
+          <li>Key schedule</li>
+          <li>Session keys</li>
+          <li>Handshake encryption</li>
+        </ul>
+        <p><strong>Outcome:</strong> Compare TLS 1.2 and TLS 1.3 with confidence.</p>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h2>Phase 5: wolfCrypt and wolfSSL (Weeks 11-12)</h2>
+
+      <div class="week">
+        <h3>Week 11: wolfCrypt</h3>
+        <p><strong>Study:</strong></p>
+        <ul>
+          <li>Hash APIs</li>
+          <li>AES APIs</li>
+          <li>HMAC APIs</li>
+          <li>RSA APIs</li>
+          <li>ECC APIs</li>
+        </ul>
+        <p><strong>Exercises:</strong></p>
+        <ul>
+          <li>SHA256 utility</li>
+          <li>AES utility</li>
+          <li>HMAC utility</li>
+          <li>Signature utility</li>
+        </ul>
+        <p><strong>Outcome:</strong> Use wolfCrypt independently.</p>
+      </div>
+
+      <div class="week">
+        <h3>Week 12: wolfSSL</h3>
+        <p><strong>Study:</strong></p>
+        <ul>
+          <li>wolfSSL architecture</li>
+          <li>TLS client APIs</li>
+          <li>TLS server APIs</li>
+          <li>Certificate APIs</li>
+        </ul>
+        <p><strong>Exercises:</strong></p>
+        <ul>
+          <li>Create a TLS client</li>
+          <li>Create a TLS server</li>
+        </ul>
+        <p><strong>Enable:</strong></p>
+        <ul>
+          <li>Debug logging</li>
+          <li>Certificate validation</li>
+        </ul>
+        <p><strong>Outcome:</strong> Understand wolfSSL examples and documentation.</p>
+      </div>
+    </section>
+
+    <section class="capstone">
+      <h2>Final Capstone Project</h2>
+      <h3>Secure File Transfer Application</h3>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>RSA/ECC certificates</li>
+        <li>TLS communication</li>
+        <li>AES-GCM encryption</li>
+        <li>Signature verification</li>
+        <li>Certificate validation</li>
+      </ul>
+      <p><strong>Goals:</strong></p>
+      <ul>
+        <li>Understand the complete security stack</li>
+        <li>Connect all concepts together</li>
+        <li>Gain confidence reading wolfSSL source code</li>
+      </ul>
+    </section>
+
+    <div class="two-col">
+      <section class="schedule">
+        <h2>Daily Study Schedule</h2>
+        <h3>Monday-Friday</h3>
+        <ul>
+          <li>Theory: 60 minutes</li>
+          <li>Hands-on coding: 60 minutes</li>
+          <li>Reading: 30 minutes</li>
+        </ul>
+
+        <h3>Saturday</h3>
+        <ul>
+          <li>Review week's concepts</li>
+          <li>Build a small project</li>
+        </ul>
+
+        <h3>Sunday</h3>
+        <ul>
+          <li>Revision and notes</li>
+          <li>No new topics</li>
+        </ul>
+      </section>
+
+      <section class="success">
+        <h2>Success Criteria</h2>
+        <p>You can explain the following without referring to documentation:</p>
+        <ul>
+          <li>Hashing</li>
+          <li>Encryption</li>
+          <li>HMAC</li>
+          <li>GMAC</li>
+          <li>AEAD</li>
+          <li>RSA</li>
+          <li>ECC</li>
+          <li>ECDH</li>
+          <li>ECDSA</li>
+          <li>Certificates</li>
+          <li>PKI</li>
+          <li>TLS 1.2</li>
+          <li>TLS 1.3</li>
+          <li>wolfCrypt APIs</li>
+          <li>wolfSSL APIs</li>
+        </ul>
+      </section>
+    </div>
+
+    <footer>
+      <p class="small-note">
+        Designed as a clean, readable roadmap page for study planning and tracking progress.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>
