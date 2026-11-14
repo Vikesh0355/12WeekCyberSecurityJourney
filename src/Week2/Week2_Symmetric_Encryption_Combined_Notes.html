@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 2 - Symmetric Encryption & AES Notes</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 2 — Symmetric Encryption & AES</h1>
+  <p>Combined study notes from <code>Notes.c</code> and <code>Symmetric_Encryption</code></p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Symmetric Cryptography</div>
+  <div class="tag">AES</div>
+  <div class="tag">AEAD</div>
+  <div class="tag">GCM</div>
+  <div class="tag">CCM</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>Purpose:</strong> This document combines the two uploaded Week 2 notes into one Firefox-friendly HTML document.
+    The original terminology and technical points from the supplied notes are retained.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#source1">Part 1 — Notes.c: AEAD, GCM and CCM</a></li>
+      <li><a href="#source2">Part 2 — Symmetric Encryption & AES</a></li>
+      <li><a href="#comparison">Part 3 — Combined Quick Revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="source1" class="card">
+<h2>Part 1 — Notes.c: AEAD, AES-GCM and AES-CCM</h2>
+
+<pre>/* Ciphertext  hides the message 
+, but encryption alone doesn&#x27;t necessarily tell the receiver whether someone modified it.*/
+
+Sender                         Attacker                 Receiver
+
+Plaintext
+   ↓
+  AES
+   ↓
+Ciphertext  ───────────────→  Modify  ─────────────→  Modified ciphertext
+                                                        ↓
+                                                       AES
+                                                        ↓
+                                                  Modified plaintext
+
+So modern secure communication generally wants AEAD:
+Authenticated Encryption with Associated Data
+
+AES-GCM and AES-CCM are both AEAD algorithms.
+
+
+They provide:
+1. Confidentiality → hide the plaintext
+2. Integrity → detect modification
+3. Authentication → verify that the ciphertext wasn&#x27;t altered
+4. AAD support → authenticate some data without encrypting it.
+
+
+What is the difference between AES-GCM and AES-CCM?
+AES-GCM and AES-CCM are both AEAD modes based on AES. They provide confidentiality and integrity and support associated authenticated data. GCM combines AES in counter mode for encryption 
+with GHASH for Authentication, whereas CCM combines AES-CTR with with CBC MAC. GCM is generally more parallelizable and faster on modern processor.
+CCM is commonly found in constrained embedded and wireless system. Both  require careful nonce management and nonce resue with the same key must be avoided.
+
+                    AES
+                     │
+             ┌───────┴───────┐
+             │               │
+            GCM             CCM
+             │               │
+       ┌─────┴─────┐   ┌─────┴─────┐
+       │           │   │           │
+      CTR        GHASH CTR      CBC-MAC
+       │           │   │           │
+       │           │   │           │
+       ▼           ▼   ▼           ▼
+ Encryption   Auth.   Encryption  Auth.</pre>
+
+<h3>Key Takeaways</h3>
+<ul>
+<li>Ciphertext hides the message, but encryption alone does not necessarily detect modification.</li>
+<li>AEAD means <strong>Authenticated Encryption with Associated Data</strong>.</li>
+<li>AES-GCM and AES-CCM are AEAD algorithms.</li>
+<li>They provide confidentiality, integrity, authentication, and AAD support.</li>
+<li>GCM combines AES in counter mode with GHASH for authentication.</li>
+<li>CCM combines AES-CTR with CBC-MAC.</li>
+<li>GCM is generally more parallelizable and faster on modern processors.</li>
+<li>CCM is commonly found in constrained embedded and wireless systems.</li>
+<li>Both require careful nonce management; nonce reuse with the same key must be avoided.</li>
+</ul>
+
+<h3>Core Diagram</h3>
+<pre>
+                    AES
+                     │
+             ┌───────┴───────┐
+             │               │
+            GCM             CCM
+             │               │
+       ┌─────┴─────┐   ┌─────┴─────┐
+       │           │   │           │
+      CTR        GHASH CTR      CBC-MAC
+       │           │   │           │
+       │           │   │           │
+       ▼           ▼   ▼           ▼
+ Encryption   Auth.   Encryption  Auth.
+</pre>
+</section>
+
+<section id="source2" class="card">
+<h2>Part 2 — Symmetric Encryption & AES</h2>
+
+<pre>I can absolutely help compile everything into a single, well-structured AES study document.
+
+At the moment, I can&#x27;t directly create a Canvas/text document in this chat, so here&#x27;s a consolidated document you can save as **`AES_Notes.md`** or **`AES_Notes.txt`**.
+
+# AES (Advanced Encryption Standard) – Complete Notes with wolfSSL
+
+## 1. What is AES?
+
+AES (Advanced Encryption Standard) is a **symmetric-key encryption algorithm**, which means the **same secret key** is used for both encryption and decryption.
+
+Unlike SHA-256, which produces a fixed-length hash and cannot be reversed, AES is **reversible**.
+
+Example:
+
+```text
+Plaintext
+    |
+    | AES Encryption + Secret Key
+    V
+Ciphertext
+    |
+    | AES Decryption + Same Secret Key
+    V
+Plaintext
+```
+
+---
+
+## 2. AES Characteristics
+
+* Symmetric encryption algorithm
+* Fixed block size: **128 bits (16 bytes)**
+* Key sizes:
+
+  * AES-128 → 16-byte key
+  * AES-192 → 24-byte key
+  * AES-256 → 32-byte key
+
+Example:
+
+```
+Plaintext:
+Hello World
+
+Key:
+1234567890abcdef
+
+↓
+
+Ciphertext:
+9A B3 5D ...
+```
+
+---
+
+# 3. Why Do We Need AES Modes?
+
+AES encrypts **only one block (16 bytes)** at a time.
+
+Suppose we have:
+
+```
+This is a secret message for Alice.
+```
+
+AES first divides it into blocks.
+
+```
+Block1
+Block2
+Block3
+...
+```
+
+The **mode of operation** determines how these blocks are encrypted.
+
+---
+
+# 4. AES Modes of Operation
+
+## 4.1 ECB (Electronic Codebook)
+
+### Working
+
+Each block is encrypted independently.
+
+```
+Block1 ---&gt; AES ---&gt; Cipher1
+
+Block2 ---&gt; AES ---&gt; Cipher2
+
+Block3 ---&gt; AES ---&gt; Cipher3
+```
+
+### Problem
+
+If plaintext blocks are identical,
+
+```
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA
+```
+
+then
+
+```
+Cipher1 == Cipher2 == Cipher3
+```
+
+Patterns remain visible.
+
+### Advantages
+
+* Simple
+* Fast
+* Parallel encryption
+
+### Disadvantages
+
+* Not secure for general-purpose encryption
+
+### wolfSSL APIs
+
+```c
+wc_AesEcbEncrypt()
+wc_AesEcbDecrypt()
+```
+
+---
+
+# 4.2 CBC (Cipher Block Chaining)
+
+CBC removes the pattern problem.
+
+### Working
+
+```
+            IV
+             |
+             V
+Plain1 --&gt; XOR --&gt; AES --&gt; Cipher1
+                      |
+                      |
+Plain2 --&gt; XOR &lt;------+
+             |
+             V
+            AES
+             |
+             V
+          Cipher2
+```
+
+Each plaintext block is XORed with the previous ciphertext block.
+
+For the first block, an IV is used.
+
+### IV
+
+Initialization Vector
+
+* 16 bytes
+* Random
+* Unique per encryption
+* Not secret
+
+### Advantages
+
+* More secure than ECB
+
+### Disadvantages
+
+* Needs padding
+* No authentication
+* Encryption cannot be parallelized
+
+### wolfSSL APIs
+
+```c
+wc_AesCbcEncrypt()
+wc_AesCbcDecrypt()
+```
+
+---
+
+# 4.3 CTR (Counter Mode)
+
+CTR converts AES into a stream cipher.
+
+Instead of encrypting plaintext, AES encrypts a counter.
+
+```
+Counter1 ---&gt; AES ---&gt; KeyStream1
+                      |
+                      |
+Plain1 ---- XOR ------+
+                      |
+                  Cipher1
+
+Counter2 ---&gt; AES ---&gt; KeyStream2
+                      |
+                      |
+Plain2 ---- XOR ------+
+                      |
+                  Cipher2
+```
+
+### Advantages
+
+* Fast
+* Parallelizable
+* No padding
+* Suitable for streaming
+
+### Disadvantage
+
+Never reuse the same **key + nonce/counter** combination.
+
+### wolfSSL API
+
+```c
+wc_AesCtrEncrypt()
+```
+
+The same function is used for encryption and decryption.
+
+---
+
+# 4.4 GCM (Galois/Counter Mode)
+
+GCM provides:
+
+* Encryption
+* Authentication
+* Integrity
+
+Internally,
+
+```
+AES-CTR Encryption
+
++
+
+Authentication Tag
+```
+
+Output:
+
+```
+Ciphertext
+
++
+
+Authentication Tag
+```
+
+If someone changes even one bit,
+
+```
+Authentication fails
+```
+
+### Advantages
+
+* Very secure
+* No padding
+* Very fast
+* Modern standard
+
+### wolfSSL APIs
+
+```c
+wc_AesGcmSetKey()
+
+wc_AesGcmEncrypt()
+
+wc_AesGcmDecrypt()
+```
+
+---
+
+# 4.5 CCM (Counter with CBC-MAC)
+
+CCM also provides authenticated encryption.
+
+Internally,
+
+```
+CTR Encryption
+
++
+
+CBC-MAC Authentication
+```
+
+Output:
+
+```
+Ciphertext
+
++
+
+Authentication Tag
+```
+
+### Advantages
+
+* Secure
+* Common in embedded systems
+* Used in IoT
+
+### wolfSSL APIs
+
+```c
+wc_AesCcmSetKey()
+
+wc_AesCcmEncrypt()
+
+wc_AesCcmDecrypt()
+```
+
+---
+
+# 5. Comparison of Modes
+
+| Mode | Encryption | Authentication | IV/Nonce | Padding | Typical Use         |
+| ---- | ---------- | -------------- | -------- | ------- | ------------------- |
+| ECB  | Yes        | No             | No       | Yes     | Rarely used         |
+| CBC  | Yes        | No             | Yes      | Yes     | Legacy systems      |
+| CTR  | Yes        | No             | Yes      | No      | Streaming           |
+| GCM  | Yes        | Yes            | Yes      | No      | Modern applications |
+| CCM  | Yes        | Yes            | Yes      | No      | Embedded systems    |
+
+---
+
+# 6. Keys, IVs, and Authentication Tags
+
+## AES Key
+
+The key is **secret**.
+
+Common sizes:
+
+```
+AES-128 → 16 bytes
+
+AES-192 → 24 bytes
+
+AES-256 → 32 bytes
+```
+
+Example:
+
+```c
+byte key[16];
+```
+
+---
+
+## IV / Nonce
+
+The IV (or nonce) is **not secret**.
+
+Its purpose is to ensure that encrypting the same plaintext twice produces different ciphertext.
+
+Requirements:
+
+* Unique
+* Random (CBC)
+* Never reused with the same key (especially for GCM)
+
+Example:
+
+```c
+byte iv[16];
+```
+
+---
+
+## Authentication Tag
+
+Generated only by authenticated modes like GCM and CCM.
+
+Example:
+
+```c
+byte tag[16];
+```
+
+The receiver verifies this tag during decryption.
+
+If verification fails,
+
+```
+Decryption fails
+```
+
+---
+
+# 7. wolfSSL AES APIs
+
+## ECB
+
+```c
+wc_AesSetKey()
+
+wc_AesEcbEncrypt()
+
+wc_AesEcbDecrypt()
+```
+
+---
+
+## CBC
+
+```c
+wc_AesSetKey()
+
+wc_AesCbcEncrypt()
+
+wc_AesCbcDecrypt()
+```
+
+---
+
+## CTR
+
+```c
+wc_AesSetKey()
+
+wc_AesCtrEncrypt()
+```
+
+---
+
+## GCM
+
+```c
+wc_AesGcmSetKey()
+
+wc_AesGcmEncrypt()
+
+wc_AesGcmDecrypt()
+```
+
+---
+
+## CCM
+
+```c
+wc_AesCcmSetKey()
+
+wc_AesCcmEncrypt()
+
+wc_AesCcmDecrypt()
+```
+
+---
+
+# 8. Which Mode Should You Use?
+
+| Scenario             | Recommended Mode |
+| -------------------- | ---------------- |
+| Learning AES         | CBC              |
+| Modern applications  | GCM              |
+| Streaming data       | CTR              |
+| Embedded/IoT         | CCM              |
+| Legacy compatibility | CBC              |
+| Production systems   | GCM              |
+
+---
+
+# 9. Summary
+
+* AES is a **symmetric block cipher**.
+* It always encrypts **16-byte blocks**.
+* AES supports **128-, 192-, and 256-bit keys**.
+* Modes define how multiple blocks are encrypted.
+* **ECB** is simple but insecure for most uses.
+* **CBC** chains blocks using an IV but does not provide integrity.
+* **CTR** turns AES into a stream cipher and requires a unique counter/nonce.
+* **GCM** provides both encryption and authentication and is the recommended choice for new applications.
+* **CCM** also provides authenticated encryption and is commonly used in embedded systems.
+* **GCM and CCM require an AES key** and a **unique nonce** for every encryption with that key.
+* In wolfSSL, initialize the appropriate AES context, set the key, and then call the mode-specific encrypt/decrypt APIs.
+
+This should serve as a solid reference for both AES concepts and their corresponding wolfSSL APIs.
+</pre>
+</section>
+
+<section id="comparison" class="card">
+<h2>Part 3 — Combined Quick Revision</h2>
+
+<h3>AES Fundamentals</h3>
+<ul>
+<li>AES is a symmetric-key encryption algorithm.</li>
+<li>The same secret key is used for encryption and decryption.</li>
+<li>AES has a fixed block size of <strong>128 bits (16 bytes)</strong>.</li>
+<li>Supported key sizes are 128, 192 and 256 bits.</li>
+</ul>
+
+<table>
+<tr>
+<th>Mode</th>
+<th>Encryption</th>
+<th>Authentication</th>
+<th>Important Point</th>
+</tr>
+<tr>
+<td>ECB</td>
+<td>Yes</td>
+<td>No</td>
+<td>Simple, but patterns remain visible; not secure for general-purpose encryption.</td>
+</tr>
+<tr>
+<td>CBC</td>
+<td>Yes</td>
+<td>No</td>
+<td>Uses an IV and padding; does not provide authentication.</td>
+</tr>
+<tr>
+<td>CTR</td>
+<td>Yes</td>
+<td>No</td>
+<td>Turns AES into a stream-cipher-like construction; nonce/counter reuse must be avoided.</td>
+</tr>
+<tr>
+<td>GCM</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>CTR + GHASH; AEAD; highly parallelizable.</td>
+</tr>
+<tr>
+<td>CCM</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>CTR + CBC-MAC; AEAD; commonly used in embedded/IoT environments.</td>
+</tr>
+</table>
+
+<h3>GCM vs CCM — Interview Memory Trick</h3>
+<pre>
+AES-GCM = AES-CTR + GHASH
+AES-CCM = AES-CTR + CBC-MAC
+</pre>
+
+<h3>AEAD Mental Model</h3>
+<pre>
+                 AEAD
+                  │
+       ┌──────────┴──────────┐
+       │                     │
+ Confidentiality         Integrity
+       │                     │
+       ▼                     ▼
+   Ciphertext             Tag
+
+AAD = authenticated data that is not encrypted
+</pre>
+
+<h3>Nonce / IV Reminder</h3>
+<div class="note">
+  The supplied notes emphasize that GCM and CCM require careful nonce management.
+  In particular, nonce reuse with the same key must be avoided.
+</div>
+
+<h3>wolfSSL API Quick Reference</h3>
+<table>
+<tr><th>Mode</th><th>APIs from the supplied notes</th></tr>
+<tr><td>ECB</td><td><code>wc_AesSetKey()</code>, <code>wc_AesEcbEncrypt()</code>, <code>wc_AesEcbDecrypt()</code></td></tr>
+<tr><td>CBC</td><td><code>wc_AesSetKey()</code>, <code>wc_AesCbcEncrypt()</code>, <code>wc_AesCbcDecrypt()</code></td></tr>
+<tr><td>CTR</td><td><code>wc_AesSetKey()</code>, <code>wc_AesCtrEncrypt()</code></td></tr>
+<tr><td>GCM</td><td><code>wc_AesGcmSetKey()</code>, <code>wc_AesGcmEncrypt()</code>, <code>wc_AesGcmDecrypt()</code></td></tr>
+<tr><td>CCM</td><td><code>wc_AesCcmSetKey()</code>, <code>wc_AesCcmEncrypt()</code>, <code>wc_AesCcmDecrypt()</code></td></tr>
+</table>
+
+<h3>Fast Interview Revision</h3>
+<ol>
+<li><strong>What is AES?</strong> A symmetric-key block cipher.</li>
+<li><strong>What is AES block size?</strong> 128 bits / 16 bytes.</li>
+<li><strong>What are AES key sizes?</strong> 128, 192 and 256 bits.</li>
+<li><strong>Why are modes needed?</strong> AES operates on fixed-size blocks; modes define how blocks are processed for larger data and different security properties.</li>
+<li><strong>What is AEAD?</strong> Authenticated Encryption with Associated Data.</li>
+<li><strong>What does GCM use for authentication?</strong> GHASH.</li>
+<li><strong>What does CCM use for authentication?</strong> CBC-MAC.</li>
+<li><strong>What do GCM and CCM use for encryption?</strong> Counter mode / CTR.</li>
+<li><strong>What is AAD?</strong> Data that is authenticated but not encrypted.</li>
+<li><strong>What is the major nonce rule?</strong> Avoid nonce reuse with the same key.</li>
+</ol>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  AES basics → block size/key size → modes → ECB → CBC → CTR → AEAD → GCM → CCM → nonce/IV → authentication tag → wolfSSL APIs.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 2 Symmetric Encryption Notes • Combined from the uploaded source files
+</footer>
+
+</body>
+</html>
