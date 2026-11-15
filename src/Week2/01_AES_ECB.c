@@ -108,14 +108,3 @@ int main(void)
     return 0;
 }
 
-/*
-gcc \
--I/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2 \
-01_AES_ECB.c \
--L/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--Wl,-rpath,/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--lwolfssl \
--o 01_AES_ECB
- */
-
- /* ./01_AES_ECB  */

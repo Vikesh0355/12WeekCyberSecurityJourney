@@ -1,13 +1,3 @@
-/*
- * 05_AES_CCM.c
- *
- * AES-128-CCM encryption and decryption
- * using wolfSSL.
- *
- * Build:
- *     gcc 05_AES_CCM.c -o 05_AES_CCM -lwolfssl
- */
-
 #include <stdio.h>
 #include <string.h>
 #include <wolfssl/options.h>
@@ -182,14 +172,3 @@ int main(void)
 }
 
 
-/*
-gcc \
--I/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2 \
-05_AES_CCM.c \
--L/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--Wl,-rpath,/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--lwolfssl \
--o 05_AES_CCM
- */
-
- /* ./05_AES_CCM  */

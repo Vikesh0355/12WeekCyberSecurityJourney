@@ -1,12 +1,3 @@
-/*
- * 02_AES_CBC.c
- *
- * AES-128 CBC encryption and decryption using wolfSSL.
- *
- * Build:
- *     gcc 02_AES_CBC.c -o 02_AES_CBC -lwolfssl
- */
-
 #include <stdio.h>
 #include <string.h>
 
@@ -165,14 +156,3 @@ int main(void)
 } 
 
 
-/*
-gcc \
--I/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2 \
-02_AES_CBC.c \
--L/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--Wl,-rpath,/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--lwolfssl \
--o 02_AES_CBC
- */
-
- /* ./02_AES_CBC  */

@@ -1,15 +1,3 @@
-/*
- * 03_AES_CTR.c
- *
- * AES-128 CTR encryption and decryption using wolfSSL.
- *
- * Build:
- *     gcc 03_AES_CTR.c -o 03_AES_CTR -lwolfssl
- *
- * Note:
- *     wolfSSL must have AES CTR support enabled.
- */
-
 #include <stdio.h>
 #include <string.h>
 
@@ -166,15 +154,3 @@ int main(void)
     return 0;
 }
 
-
-/*
-gcc \
--I/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2 \
-03_AES_CTR.c \
--L/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--Wl,-rpath,/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--lwolfssl \
--o 03_AES_CTR
- */
-
- /* ./03_AES_CTR  */
