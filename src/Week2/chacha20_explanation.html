@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChaCha20 & ChaCha20-Poly1305 Explained</title>
+<style>
+    :root {
+        --bg: #f5f7fb;
+        --card: #ffffff;
+        --text: #172033;
+        --muted: #5f6b7a;
+        --accent: #2563eb;
+        --accent2: #7c3aed;
+        --green: #059669;
+        --orange: #d97706;
+        --red: #dc2626;
+        --border: #dbe2ea;
+        --code: #111827;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+    }
+    header {
+        background: linear-gradient(135deg, #172554, #312e81);
+        color: white;
+        padding: 56px 20px;
+        text-align: center;
+    }
+    header h1 { margin: 0 0 10px; font-size: 42px; }
+    header p { margin: 0; font-size: 18px; opacity: .9; }
+    .container { max-width: 1100px; margin: auto; padding: 28px 18px 60px; }
+    nav {
+        position: sticky; top: 0; z-index: 10;
+        background: rgba(255,255,255,.96);
+        border-bottom: 1px solid var(--border);
+        padding: 12px;
+        text-align: center;
+    }
+    nav a {
+        color: var(--accent);
+        text-decoration: none;
+        margin: 0 10px;
+        font-weight: bold;
+        font-size: 14px;
+    }
+    section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        margin: 24px 0;
+        box-shadow: 0 5px 18px rgba(20,30,50,.05);
+    }
+    h2 { margin-top: 0; color: #1e3a8a; }
+    h3 { color: #3730a3; margin-top: 26px; }
+    .lead { font-size: 18px; color: var(--muted); }
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+    }
+    .card {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        background: #fafbff;
+    }
+    .card strong { display: block; font-size: 19px; margin-bottom: 5px; }
+    .diagram {
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 22px;
+        margin: 18px 0;
+        text-align: center;
+        overflow-x: auto;
+    }
+    .box {
+        display: inline-block;
+        padding: 12px 18px;
+        border: 2px solid var(--accent);
+        border-radius: 10px;
+        background: white;
+        font-weight: bold;
+        margin: 6px;
+    }
+    .arrow { font-size: 24px; color: var(--accent); margin: 0 4px; }
+    .secret { border-color: var(--red); }
+    .public { border-color: var(--green); }
+    .auth { border-color: var(--accent2); }
+    .warning {
+        border-left: 5px solid var(--orange);
+        background: #fff7ed;
+        padding: 14px 18px;
+        border-radius: 8px;
+        margin: 18px 0;
+    }
+    .good {
+        border-left: 5px solid var(--green);
+        background: #ecfdf5;
+        padding: 14px 18px;
+        border-radius: 8px;
+        margin: 18px 0;
+    }
+    .danger {
+        border-left: 5px solid var(--red);
+        background: #fef2f2;
+        padding: 14px 18px;
+        border-radius: 8px;
+        margin: 18px 0;
+    }
+    code, pre {
+        font-family: Consolas, "Courier New", monospace;
+    }
+    pre {
+        background: var(--code);
+        color: #e5e7eb;
+        padding: 18px;
+        border-radius: 10px;
+        overflow-x: auto;
+    }
+    .formula {
+        text-align: center;
+        font-size: 21px;
+        font-weight: bold;
+        padding: 18px;
+        background: #eef2ff;
+        border-radius: 10px;
+        margin: 16px 0;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+    }
+    th, td {
+        border: 1px solid var(--border);
+        padding: 12px;
+        text-align: left;
+    }
+    th { background: #eef2ff; }
+    .tag {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        font-weight: bold;
+        margin: 3px;
+    }
+    .blue { background:#dbeafe; color:#1d4ed8; }
+    .purple { background:#ede9fe; color:#6d28d9; }
+    .green { background:#d1fae5; color:#047857; }
+    .red { background:#fee2e2; color:#b91c1c; }
+    .orange { background:#ffedd5; color:#c2410c; }
+    footer { text-align:center; color:var(--muted); padding:20px; }
+    @media (max-width: 700px) {
+        header h1 { font-size: 31px; }
+        section { padding: 20px; }
+        nav a { display:inline-block; margin:4px 6px; }
+    }
+</style>
+</head>
+
+<body>
+<header>
+    <h1>ChaCha20 & ChaCha20-Poly1305</h1>
+    <p>From stream encryption to authenticated encryption — a visual learning guide</p>
+</header>
+
+<nav>
+    <a href="#overview">Overview</a>
+    <a href="#chacha20">ChaCha20</a>
+    <a href="#state">State</a>
+    <a href="#rounds">20 Rounds</a>
+    <a href="#poly">Poly1305</a>
+    <a href="#aead">AEAD</a>
+    <a href="#compare">Compare</a>
+</nav>
+
+<div class="container">
+
+<section id="overview">
+    <h2>1. The Big Picture</h2>
+    <p class="lead">
+        ChaCha20 is a symmetric stream cipher. ChaCha20-Poly1305 combines
+        ChaCha20 encryption with Poly1305 authentication to provide AEAD:
+        Authenticated Encryption with Associated Data.
+    </p>
+
+    <div class="grid">
+        <div class="card">
+            <strong>ChaCha20</strong>
+            Encryption / confidentiality
+            <br><span class="tag blue">256-bit key</span>
+            <span class="tag green">12-byte nonce</span>
+            <span class="tag orange">32-bit counter</span>
+        </div>
+        <div class="card">
+            <strong>Poly1305</strong>
+            Authentication
+            <br><span class="tag purple">Creates authentication tag</span>
+        </div>
+        <div class="card">
+            <strong>ChaCha20-Poly1305</strong>
+            Encryption + authentication
+            <br><span class="tag green">AEAD</span>
+        </div>
+    </div>
+
+    <div class="formula">
+        ChaCha20-Poly1305 = ChaCha20 (Encryption) + Poly1305 (Authentication)
+    </div>
+</section>
+
+<section id="chacha20">
+    <h2>2. What is ChaCha20?</h2>
+    <p>
+        ChaCha20 is a <b>symmetric stream cipher</b>. The same secret key is
+        used by the sender and receiver. It generates a pseudorandom
+        keystream, then XORs that keystream with the plaintext.
+    </p>
+
+    <div class="diagram">
+        <div class="box secret">256-bit Secret Key</div>
+        <div class="box public">96-bit Nonce</div>
+        <div class="box public">32-bit Counter</div>
+        <br>
+        <span class="arrow">↓</span>
+        <br>
+        <div class="box">ChaCha20</div>
+        <span class="arrow">→</span>
+        <div class="box">Keystream</div>
+        <br>
+        <span class="arrow">↓</span>
+        <br>
+        <div class="box">Plaintext</div>
+        <span class="arrow">⊕</span>
+        <div class="box">Keystream</div>
+        <span class="arrow">→</span>
+        <div class="box">Ciphertext</div>
+    </div>
+
+    <div class="formula">
+        Ciphertext = Plaintext XOR Keystream
+    </div>
+
+    <h3>Decryption</h3>
+    <p>
+        The receiver uses the same key, nonce, and counter sequence to
+        generate the same keystream.
+    </p>
+
+    <div class="formula">
+        Plaintext = Ciphertext XOR Keystream
+    </div>
+
+    <div class="good">
+        <b>Important:</b> XOR encryption and decryption use the same operation.
+        This is why stream ciphers can be very efficient.
+    </div>
+</section>
+
+<section id="state">
+    <h2>3. ChaCha20's Internal State</h2>
+    <p>
+        ChaCha20 starts with a 512-bit state containing sixteen 32-bit words.
+    </p>
+
+    <div class="diagram">
+        <pre style="text-align:left; display:inline-block;">
+16 × 32-bit words = 512 bits
+
+┌────────┬────────┬────────┬────────┐
+│constant│constant│constant│constant│
+├────────┴────────┴────────┴────────┤
+│       256-bit SECRET KEY           │
+│        8 × 32-bit words            │
+├────────┬────────┬────────┬────────┤
+│counter │ nonce  │ nonce  │ nonce  │
+│32 bits │32 bits │32 bits │32 bits │
+└────────┴────────┴────────┴────────┘
+        </pre>
+    </div>
+
+    <p>
+        The constants are fixed ChaCha20 constants. The key is secret.
+        The nonce is normally public, while the counter tracks which
+        64-byte keystream block is being generated.
+    </p>
+</section>
+
+<section id="rounds">
+    <h2>4. What happens during the 20 rounds?</h2>
+    <p>
+        ChaCha20 repeatedly mixes the state using an operation called the
+        <b>Quarter Round</b>. The Quarter Round uses addition, XOR, and
+        bit rotation to strongly mix four 32-bit words.
+    </p>
+
+    <div class="diagram">
+        <div class="box">State</div>
+        <span class="arrow">→</span>
+        <div class="box">Quarter Rounds</div>
+        <span class="arrow">→</span>
+        <div class="box">20 Rounds</div>
+        <span class="arrow">→</span>
+        <div class="box">Mixed State</div>
+        <span class="arrow">→</span>
+        <div class="box">64-byte Keystream</div>
+    </div>
+
+    <h3>Why 64 bytes?</h3>
+    <p>
+        One ChaCha20 block produces 64 bytes of keystream. For a larger
+        message, the counter changes and another 64-byte block is generated.
+    </p>
+
+    <pre>
+Message = 150 bytes
+
+Counter 0 → 64-byte keystream
+Counter 1 → 64-byte keystream
+Counter 2 → 64-byte keystream
+
+64 + 64 + 22 = 150 bytes of keystream needed
+    </pre>
+
+    <div class="warning">
+        <b>Nonce rule:</b> Never reuse the same nonce with the same ChaCha20
+        key. Nonce uniqueness is critical for stream-cipher security.
+    </div>
+</section>
+
+<section id="poly">
+    <h2>5. What is Poly1305?</h2>
+    <p>
+        Poly1305 is a <b>message authentication code (MAC)</b>. Its job is
+        not to encrypt the message. Its job is to produce an authentication
+        tag that allows the receiver to detect unauthorized modification.
+    </p>
+
+    <div class="diagram">
+        <div class="box">Message</div>
+        <span class="arrow">+</span>
+        <div class="box">Authentication Key</div>
+        <span class="arrow">→</span>
+        <div class="box auth">Poly1305</div>
+        <span class="arrow">→</span>
+        <div class="box auth">Authentication Tag</div>
+    </div>
+
+    <p>
+        During verification, the receiver independently calculates the
+        expected tag and compares it with the received tag.
+    </p>
+
+    <div class="good">
+        If the tag does not verify, the receiver knows the protected data
+        should not be accepted as authentic.
+    </div>
+</section>
+
+<section id="aead">
+    <h2>6. ChaCha20-Poly1305</h2>
+    <p>
+        ChaCha20-Poly1305 combines encryption and authentication into an
+        AEAD construction.
+    </p>
+
+    <div class="diagram">
+        <div class="box">Plaintext</div>
+        <span class="arrow">→</span>
+        <div class="box">ChaCha20</div>
+        <span class="arrow">→</span>
+        <div class="box">Ciphertext</div>
+        <br><br>
+        <div class="box">Ciphertext + AAD</div>
+        <span class="arrow">→</span>
+        <div class="box auth">Poly1305</div>
+        <span class="arrow">→</span>
+        <div class="box auth">Authentication Tag</div>
+    </div>
+
+    <h3>What is AAD?</h3>
+    <p>
+        AAD means <b>Additional Authenticated Data</b>. It is data that is
+        authenticated but not encrypted.
+    </p>
+
+    <p>For example, a network protocol might have:</p>
+
+    <pre>
+Header / metadata  → AAD
+Application data   → Plaintext
+
+ChaCha20 encrypts:
+Application data
+
+Poly1305 authenticates:
+AAD + encrypted data
+    </pre>
+
+    <h3>What is sent?</h3>
+    <div class="formula">
+        Packet = Nonce + Ciphertext + Authentication Tag
+    </div>
+
+    <p>
+        The nonce does not have to be secret. The receiver needs it to
+        reproduce the correct ChaCha20/Poly1305 operations.
+    </p>
+
+    <h3>Receiver side</h3>
+    <div class="diagram">
+        <div class="box">Nonce</div>
+        <div class="box">Ciphertext</div>
+        <div class="box">AAD</div>
+        <div class="box auth">Received Tag</div>
+        <br>
+        <span class="arrow">↓</span>
+        <br>
+        <div class="box auth">Verify Authentication</div>
+        <br>
+        <span class="arrow">↓</span>
+        <br>
+        <div class="box">If valid → decrypt / accept plaintext</div>
+    </div>
+
+    <div class="danger">
+        <b>Do not confuse the two jobs:</b><br>
+        ChaCha20 provides confidentiality.<br>
+        Poly1305 provides authentication/integrity protection.<br>
+        ChaCha20 itself does not create the authentication tag.
+    </div>
+</section>
+
+<section id="compare">
+    <h2>7. ChaCha20 vs ChaCha20-Poly1305</h2>
+
+    <table>
+        <tr>
+            <th>Feature</th>
+            <th>ChaCha20</th>
+            <th>ChaCha20-Poly1305</th>
+        </tr>
+        <tr>
+            <td>Type</td>
+            <td>Stream cipher</td>
+            <td>AEAD construction</td>
+        </tr>
+        <tr>
+            <td>Encryption</td>
+            <td>Yes</td>
+            <td>Yes</td>
+        </tr>
+        <tr>
+            <td>Authentication</td>
+            <td>No</td>
+            <td>Yes</td>
+        </tr>
+        <tr>
+            <td>Authentication tag</td>
+            <td>No</td>
+            <td>Yes, 16 bytes (128 bits)</td>
+        </tr>
+        <tr>
+            <td>AAD</td>
+            <td>No authentication mechanism for AAD</td>
+            <td>Yes</td>
+        </tr>
+        <tr>
+            <td>Key</td>
+            <td>256 bits</td>
+            <td>256 bits</td>
+        </tr>
+        <tr>
+            <td>Nonce</td>
+            <td>96 bits in the IETF construction</td>
+            <td>96 bits in the IETF construction</td>
+        </tr>
+    </table>
+</section>
+
+<section>
+    <h2>8. The Most Important Mental Model</h2>
+
+    <div class="diagram">
+        <h3>ChaCha20</h3>
+        <div class="box secret">Key</div>
+        <span class="arrow">+</span>
+        <div class="box public">Nonce</div>
+        <span class="arrow">+</span>
+        <div class="box public">Counter</div>
+        <span class="arrow">→</span>
+        <div class="box">Keystream</div>
+        <br>
+        <div class="box">Plaintext</div>
+        <span class="arrow">⊕</span>
+        <div class="box">Keystream</div>
+        <span class="arrow">→</span>
+        <div class="box">Ciphertext</div>
+    </div>
+
+    <div class="diagram">
+        <h3>ChaCha20-Poly1305</h3>
+        <div class="box">Plaintext</div>
+        <span class="arrow">→</span>
+        <div class="box">ChaCha20</div>
+        <span class="arrow">→</span>
+        <div class="box">Ciphertext</div>
+        <br><br>
+        <div class="box">AAD + Ciphertext</div>
+        <span class="arrow">→</span>
+        <div class="box auth">Poly1305</div>
+        <span class="arrow">→</span>
+        <div class="box auth">Tag</div>
+    </div>
+
+    <div class="formula">
+        Confidentiality = ChaCha20<br>
+        Authentication = Poly1305<br>
+        Both together = ChaCha20-Poly1305 (AEAD)
+    </div>
+</section>
+
+<section>
+    <h2>9. One-Sentence Summary</h2>
+    <p class="lead">
+        <b>ChaCha20</b> generates a keystream and XORs it with plaintext to
+        encrypt data, while <b>ChaCha20-Poly1305</b> additionally uses
+        <b>Poly1305</b> to create an authentication tag so the receiver can
+        detect tampering and authenticate the protected data.
+    </p>
+</section>
+
+</div>
+
+<footer>
+    ChaCha20 & ChaCha20-Poly1305 learning reference
+</footer>
+</body>
+</html>
