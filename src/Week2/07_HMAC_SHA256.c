@@ -127,3 +127,10 @@ int main(void)
 
     return 0;
 }
+
+/* IF AES-GCM, AES-CCM can do the authencated encryption then why do we need HMAC-SHA256, GMAC, CMAC? */
+/* Ans:We still need HMAC-SHA256, GMAC, CMAC, Poly1305 because AES-GCM, AES-CCM force you to encrypt the data ,
+ whereas many cryptographic taskproviding authencity without hiding the data, assembling custom protocols, or avoiding nonce-reuse vulnerablities.
+Sometime data needs to be remain readable to everyone, so encrypting it wastes CPU power or breaks functionality.
+ Standalone Message Authentication Codes(MAC) prove who sent the data and that it wasn't altered, while keeping it in plaintext
+ */

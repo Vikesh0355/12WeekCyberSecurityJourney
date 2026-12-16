@@ -7,5 +7,5 @@ Name: wolfssl
 Description: wolfssl C library.
 Version: 5.9.2
 Libs: -L${libdir} -lwolfssl
-Libs.private:  
+Libs.private: -lm 
 Cflags: -I${includedir}
