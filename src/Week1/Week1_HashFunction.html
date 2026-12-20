@@ -102,16 +102,17 @@ footer{
 <div class="container">
 
 <h1>12 Week Cybersecurity Journey</h1>
-<h2>Week 1 – Hash Functions (SHA-256 using wolfSSL)</h2>
+<h2>Week 1 – Hash Functions (SHA-1, SHA-256, SHA-384, SHA-512 using wolfSSL)</h2>
 
 <hr>
 
 <h2>Objective</h2>
 
 <p>
-The objective of Week 1 was to understand cryptographic hash functions,
-their security properties, and implement SHA-256 using the wolfSSL
-cryptographic library (wolfCrypt).
+The objective of Week 1 is to understand cryptographic hash functions,
+their security properties, and implement SHA-1, SHA-256, SHA-384, and
+SHA-512 using the wolfSSL cryptographic library (wolfCrypt).
+This page is the Week 1 recap for the C programs.
 </p>
 
 <hr>
@@ -239,7 +240,15 @@ example programs and test applications.
 │
 └── src/
        └── Week1/
-              └── sha256_hello.c
+              ├── 01_SHA256_hello.c
+              ├── 02_SHA256_file.c
+              ├── 03_SHA256_compare.c
+              ├── 04_SHA384_hello.c
+              ├── 05_SHA512_hello.c
+              ├── 06_SHA1_hello.c
+              ├── Makefile
+              ├── Notes.txt
+              └── Week1_HashFunction.html
 </pre>
 
 <hr>
@@ -296,6 +305,41 @@ Print Digest
 <td>Generates the final 32-byte hash.</td>
 </tr>
 
+<tr>
+<td>wc_Sha256Free()</td>
+<td>Releases the SHA-256 context.</td>
+</tr>
+
+</table>
+
+<h3>Same pattern for the other hashes</h3>
+
+<table>
+<tr>
+<th>Algorithm</th>
+<th>Digest size</th>
+<th>wolfSSL APIs</th>
+</tr>
+<tr>
+<td>SHA-1</td>
+<td>20 bytes</td>
+<td><code>wc_InitSha()</code>, <code>wc_ShaUpdate()</code>, <code>wc_ShaFinal()</code>, <code>wc_ShaFree()</code></td>
+</tr>
+<tr>
+<td>SHA-256</td>
+<td>32 bytes</td>
+<td><code>wc_InitSha256()</code>, <code>wc_Sha256Update()</code>, <code>wc_Sha256Final()</code>, <code>wc_Sha256Free()</code></td>
+</tr>
+<tr>
+<td>SHA-384</td>
+<td>48 bytes</td>
+<td><code>wc_InitSha384()</code>, <code>wc_Sha384Update()</code>, <code>wc_Sha384Final()</code>, <code>wc_Sha384Free()</code></td>
+</tr>
+<tr>
+<td>SHA-512</td>
+<td>64 bytes</td>
+<td><code>wc_InitSha512()</code>, <code>wc_Sha512Update()</code>, <code>wc_Sha512Final()</code>, <code>wc_Sha512Free()</code></td>
+</tr>
 </table>
 
 <hr>
@@ -303,11 +347,9 @@ Print Digest
 <h2>Compilation</h2>
 
 <pre>
-gcc sha256_hello.c \
--I/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2 \
--L/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs \
--lwolfssl \
--o sha256_hello
+cd src/Week1
+make
+make clean
 </pre>
 
 <h3>Compiler Flags</h3>
@@ -346,25 +388,29 @@ gcc sha256_hello.c \
 <h2>Running the Program</h2>
 
 <p>
-
-Since wolfSSL was built locally, the library path must be exported.
-
+Build first with <code>make</code>, then run the programs from <code>src/Week1</code>.
 </p>
 
 <pre>
-export LD_LIBRARY_PATH=/home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2/src/.libs:$LD_LIBRARY_PATH
-
-./sha256_hello
+cd src/Week1
+./01_SHA256_hello
+./02_SHA256_file
+./03_SHA256_compare
+./04_SHA384_hello
+./05_SHA512_hello
+./06_SHA1_hello
 </pre>
+
+<p>
+The Makefile links with <code>rpath</code>, so these programs find the local
+<code>libwolfssl</code> without exporting <code>LD_LIBRARY_PATH</code>.
+</p>
 
 <h3>Program Output</h3>
 
 <pre>
 Message : hello
-
-SHA-256 :
-
-2cf24dba5fb0a30e26e83b2ac5b9e29e...
+SHA-256 : 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
 </pre>
 
 <div class="success">
@@ -377,36 +423,59 @@ The output confirms that SHA-256 was successfully computed using wolfSSL.
 
 <h2>Hashing Files</h2>
 
-<h3>Create a File</h3>
+<p>
+<code>02_SHA256_file.c</code> writes a sample file, reads it in chunks, and
+hashes it with SHA-256. <code>03_SHA256_compare.c</code> hashes that file,
+changes one byte, hashes again, and shows that the digests differ.
+</p>
 
 <pre>
-echo "Cybersecurity" > file1.txt
-</pre>
-
-<h3>Generate SHA-256</h3>
-
-<pre>
-sha256sum file1.txt
-</pre>
-
-<h3>Modify the File</h3>
-
-<pre>
-echo "Cybersecurity!" > file1.txt
-</pre>
-
-<h3>Generate SHA-256 Again</h3>
-
-<pre>
-sha256sum file1.txt
+./02_SHA256_file
+./03_SHA256_compare
 </pre>
 
 <div class="note">
 
-Even though only one character changed, the resulting SHA-256 hash became
-completely different.
+Even though only one byte changed, the resulting SHA-256 hash became
+completely different. That is the avalanche effect, and it is how a hash
+detects modification.
 
 </div>
+
+<hr>
+
+<h2>Hands-on C work recap</h2>
+
+<table>
+<tr>
+<th>File</th>
+<th>What the program does</th>
+</tr>
+<tr>
+<td><code>01_SHA256_hello.c</code></td>
+<td>Hashes the string <code>hello</code> with SHA-256 and prints the 32-byte digest.</td>
+</tr>
+<tr>
+<td><code>02_SHA256_file.c</code></td>
+<td>Creates <code>week1_sample.dat</code>, reads it in chunks, and prints the SHA-256 digest.</td>
+</tr>
+<tr>
+<td><code>03_SHA256_compare.c</code></td>
+<td>Hashes a file, flips one byte, hashes again, and confirms the two digests differ.</td>
+</tr>
+<tr>
+<td><code>04_SHA384_hello.c</code></td>
+<td>Hashes <code>hello</code> with SHA-384 and prints the 48-byte digest.</td>
+</tr>
+<tr>
+<td><code>05_SHA512_hello.c</code></td>
+<td>Hashes <code>hello</code> with SHA-512 and prints the 64-byte digest.</td>
+</tr>
+<tr>
+<td><code>06_SHA1_hello.c</code></td>
+<td>Hashes <code>hello</code> with SHA-1. This is historical only; SHA-1 is not used for new designs.</td>
+</tr>
+</table>
 
 <hr>
 
@@ -454,15 +523,15 @@ completely different.
 
 <li>✔ Built wolfSSL from source.</li>
 
-<li>✔ Created a SHA-256 hashing program in C.</li>
+<li>✔ Created SHA-256, SHA-384, SHA-512, and SHA-1 hashing programs in C.</li>
 
-<li>✔ Compiled and linked against wolfSSL.</li>
+<li>✔ Compiled and linked against wolfSSL with a Week 1 Makefile.</li>
 
-<li>✔ Generated SHA-256 hash for the string <code>"hello"</code>.</li>
+<li>✔ Generated hashes for the string <code>"hello"</code>.</li>
 
-<li>✔ Generated SHA-256 hashes for files.</li>
+<li>✔ Generated a SHA-256 hash for a file in C.</li>
 
-<li>✔ Verified the avalanche effect by modifying file contents.</li>
+<li>✔ Compared hashes of a modified file and verified the avalanche effect.</li>
 
 </ul>
 
@@ -473,11 +542,11 @@ completely different.
 <p>
 
 By the end of Week 1, I understood how cryptographic hash functions work,
-implemented SHA-256 using the wolfSSL API, learned how to compile programs
-against an external cryptographic library, and demonstrated how hashes are
-used to verify data integrity. I also gained a practical understanding of
-one-way functions, collision resistance, preimage resistance, and the
-avalanche effect.
+implemented SHA-1, SHA-256, SHA-384, and SHA-512 using the wolfSSL API,
+hashed a file in C, compared hashes of a modified file, and learned how to
+compile programs against an external cryptographic library. I also gained a
+practical understanding of one-way functions, collision resistance, preimage
+resistance, and the avalanche effect.
 
 </p>
 
