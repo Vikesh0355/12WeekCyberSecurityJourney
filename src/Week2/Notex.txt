@@ -1,0 +1,52 @@
+Week 2 - Symmetric Encryption
+=============================
+
+Focus
+-----
+Week 2 is about confidentiality with a shared secret key.
+The same key encrypts and decrypts. Hashing is not encryption:
+a hash is one-way and fixed length, while encryption is reversible
+when you have the key.
+
+HMAC-SHA256 now lives in Week 3, because it is message authentication,
+not symmetric encryption.
+
+Topics
+------
+- Plaintext, ciphertext, encryption, decryption, secret keys
+- AES-128 block cipher: 16-byte block, 16-byte key
+- Modes: ECB, CBC, CTR
+- ChaCha20 stream cipher
+- Early AEAD examples already implemented here:
+  AES-GCM, AES-CCM, ChaCha20-Poly1305
+
+Hands-on files
+--------------
+01_AES_ECB.c           AES-128 ECB encrypt/decrypt of one block
+02_AES_CBC.c           AES-128 CBC with a 16-byte IV
+                       wolfSSL CBC does not add PKCS#7 padding
+03_AES_CTR.c           AES-128 CTR, works on any length
+04_AES_GCM.c           AES-GCM: ciphertext + authentication tag + AAD
+05_AES_CCM.c           AES-CCM: CTR encryption + CBC-MAC
+ChaCha20.c             ChaCha20 keystream XOR
+ChaCha20_Poly1305.c    ChaCha20 encryption + Poly1305 tag
+
+Build
+-----
+cd src/Week2
+make
+make clean
+
+Key reminders
+-------------
+- ECB repeats ciphertext for identical plaintext blocks, so it is not
+  used for real protocols.
+- CBC and CTR need a unique IV/counter for each encryption under a key.
+- GCM/CCM/ChaCha20-Poly1305 also authenticate the data. Nonce reuse
+  with the same key is unsafe.
+- AAD is authenticated and left in plaintext.
+
+Still open for Week 2
+---------------------
+- Encrypt and decrypt a file, not only in-memory strings
+- Write a short note on why sharing the secret key is the hard part

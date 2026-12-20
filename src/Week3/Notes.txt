@@ -1,0 +1,51 @@
+Week 3 - Message Authentication
+===============================
+
+Focus
+-----
+Week 3 is about integrity and authentication.
+Encryption hides data. A MAC proves that the data came from someone
+who knows the secret key and that it was not changed.
+
+A plain hash is not enough: anyone can hash a modified message.
+HMAC mixes a secret key into the hash, so only key holders can
+create a valid tag.
+
+Topics
+------
+- Integrity and authentication
+- HMAC-SHA256
+- HMAC-SHA384
+- GMAC
+- Difference between a hash and an HMAC
+- Why encryption alone is not enough
+
+Hands-on files
+--------------
+01_HMAC_SHA256.c    Generate HMAC-SHA256, then verify it
+
+The current example calculates an HMAC, copies it as the "received"
+tag, and compares the two values. That shows generation and the
+success path of verification.
+
+Build
+-----
+cd src/Week3
+make
+make clean
+./01_HMAC_SHA256
+
+Why HMAC still matters if AES-GCM exists
+----------------------------------------
+AES-GCM and AES-CCM encrypt and authenticate together.
+HMAC, GMAC, and CMAC are still needed when data must stay readable,
+when a protocol authenticates without encrypting, or when a custom
+construction is required.
+
+Still open for Week 3
+---------------------
+- HMAC-SHA384 example
+- GMAC example
+- Tamper test: change the message or tag and show verification fails
+- Constant-time comparison instead of memcmp
+- Notes that hash vs HMAC and encryption vs authentication

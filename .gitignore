@@ -1,0 +1,15 @@
+# Show only study sources and notes in git status.
+# Keep directories so Git can still find files inside them.
+
+*
+!*/
+!.gitignore
+
+!*.c
+!*.h
+!*.html
+!*.txt
+
+# Generated wolfSSL build headers
+thirdparty/wolfssl-5.9.2/config.h
+thirdparty/wolfssl-5.9.2/wolfcrypt/test/test_paths.h
