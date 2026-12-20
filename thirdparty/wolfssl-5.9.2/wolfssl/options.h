@@ -104,6 +104,12 @@ extern "C" {
 #undef  WOLFSSL_BASE64_ENCODE
 #define WOLFSSL_BASE64_ENCODE
 
+#undef  WOLFSSL_CMAC
+#define WOLFSSL_CMAC
+
+#undef  WOLFSSL_AES_DIRECT
+#define WOLFSSL_AES_DIRECT
+
 #undef  WOLFSSL_SHA3
 #define WOLFSSL_SHA3
 

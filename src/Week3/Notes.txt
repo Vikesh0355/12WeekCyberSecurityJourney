@@ -17,16 +17,28 @@ Topics
 - HMAC-SHA256
 - HMAC-SHA384
 - GMAC
+- CMAC
 - Difference between a hash and an HMAC
 - Why encryption alone is not enough
 
 Hands-on files
 --------------
 01_HMAC_SHA256.c    Generate HMAC-SHA256, then verify it
+02_GMAC.c           Generate a GMAC tag over readable data, verify it,
+                    then change one byte and show verification fails
+03_CMAC.c           Generate an AES-CMAC tag over readable data, verify it,
+                    then change one byte and show verification fails
 
-The current example calculates an HMAC, copies it as the "received"
+HMAC-SHA256 currently calculates a tag, copies it as the "received"
 tag, and compares the two values. That shows generation and the
 success path of verification.
+
+GMAC is AES-GCM authentication without encryption. The message stays
+readable. Only the tag proves that the message was not changed.
+GMAC needs a unique IV for every tag under the same key.
+
+CMAC is AES used as a MAC. It also authenticates without encrypting.
+CMAC does not take an IV. The tag depends on the key and the message.
 
 Build
 -----
@@ -34,6 +46,9 @@ cd src/Week3
 make
 make clean
 ./01_HMAC_SHA256
+./02_GMAC
+./03_CMAC
+
 
 Why HMAC still matters if AES-GCM exists
 ----------------------------------------
@@ -45,7 +60,7 @@ construction is required.
 Still open for Week 3
 ---------------------
 - HMAC-SHA384 example
-- GMAC example
-- Tamper test: change the message or tag and show verification fails
+- Tamper test on HMAC-SHA256: change the message or tag and show
+  verification fails
 - Constant-time comparison instead of memcmp
 - Notes that hash vs HMAC and encryption vs authentication
