@@ -8,8 +8,9 @@ The same key encrypts and decrypts. Hashing is not encryption:
 a hash is one-way and fixed length, while encryption is reversible
 when you have the key.
 
-HMAC-SHA256 now lives in Week 3, because it is message authentication,
-not symmetric encryption.
+HMAC-SHA256 lives in Week 3, because it is message authentication.
+AES-GCM, AES-CCM, and ChaCha20-Poly1305 live in Week 4, because they
+are authenticated encryption (AEAD).
 
 Topics
 ------
@@ -17,8 +18,6 @@ Topics
 - AES-128 block cipher: 16-byte block, 16-byte key
 - Modes: ECB, CBC, CTR
 - ChaCha20 stream cipher
-- Early AEAD examples already implemented here:
-  AES-GCM, AES-CCM, ChaCha20-Poly1305
 
 Hands-on files
 --------------
@@ -26,10 +25,11 @@ Hands-on files
 02_AES_CBC.c           AES-128 CBC with a 16-byte IV
                        wolfSSL CBC does not add PKCS#7 padding
 03_AES_CTR.c           AES-128 CTR, works on any length
-04_AES_GCM.c           AES-GCM: ciphertext + authentication tag + AAD
-05_AES_CCM.c           AES-CCM: CTR encryption + CBC-MAC
-ChaCha20.c             ChaCha20 keystream XOR
-ChaCha20_Poly1305.c    ChaCha20 encryption + Poly1305 tag
+04_ChaCha20.c          ChaCha20 keystream XOR
+
+Recap page
+----------
+Week2_Symmetric_Encryption_Combined_Notes.html
 
 Build
 -----
@@ -42,9 +42,8 @@ Key reminders
 - ECB repeats ciphertext for identical plaintext blocks, so it is not
   used for real protocols.
 - CBC and CTR need a unique IV/counter for each encryption under a key.
-- GCM/CCM/ChaCha20-Poly1305 also authenticate the data. Nonce reuse
-  with the same key is unsafe.
-- AAD is authenticated and left in plaintext.
+- Encryption hides data. It does not by itself prove that the data
+  was not modified. That is Week 3 and Week 4.
 
 Still open for Week 2
 ---------------------

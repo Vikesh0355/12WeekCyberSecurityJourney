@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 3 - Message Authentication Notes</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 3 — Message Authentication</h1>
+  <p>Recap of HMAC-SHA256, GMAC, CMAC, and the Week 3 C programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Integrity</div>
+  <div class="tag">Authentication</div>
+  <div class="tag">HMAC</div>
+  <div class="tag">GMAC</div>
+  <div class="tag">CMAC</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>Purpose:</strong> Recap Week 3 work. These programs keep the message
+    readable and prove that it was not changed. Encryption is not used here.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#why">Part 1 — Why a MAC is needed</a></li>
+      <li><a href="#macs">Part 2 — HMAC, GMAC, and CMAC</a></li>
+      <li><a href="#hands-on">Part 3 — Hands-on C work recap</a></li>
+      <li><a href="#revision">Part 4 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="why" class="card">
+<h2>Part 1 — Why a MAC is needed</h2>
+<p>
+A hash such as SHA-256 detects accidental change only if the receiver already
+has the original hash. An attacker who changes the message can also recompute
+the hash. A MAC mixes a secret key into the tag, so only a key holder can
+create a valid value.
+</p>
+
+<pre>Week 1: Hash
+  Message -> SHA-256 -> digest
+  Anyone can recompute the digest after changing the message.
+
+Week 2: Encryption
+  Plaintext -> AES / ChaCha20 -> ciphertext
+  Hidden data can still be modified.
+
+Week 3: MAC
+  Message + secret key -> tag
+  The message stays readable.
+  A changed message or tag fails verification.
+
+Week 4: AEAD
+  Plaintext -> ciphertext + tag
+  Data is hidden and authenticated together.
+</pre>
+
+<h3>Key takeaways</h3>
+<ul>
+<li>Integrity means the data was not changed.</li>
+<li>Authentication means the data came from someone who knows the secret key.</li>
+<li>A plain hash does not authenticate the sender.</li>
+<li>HMAC, GMAC, and CMAC authenticate readable data.</li>
+<li>AES-GCM can both encrypt and authenticate. MACs are still used when data must stay readable, or when a protocol authenticates without encrypting.</li>
+</ul>
+</section>
+
+<section id="macs" class="card">
+<h2>Part 2 — HMAC, GMAC, and CMAC</h2>
+
+<h3>Hash vs HMAC</h3>
+<table>
+<tr>
+<th>Property</th>
+<th>SHA-256</th>
+<th>HMAC-SHA256</th>
+</tr>
+<tr>
+<td>Needs a secret key?</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Detects accidental change?</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Proves the sender knows a secret?</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Output size</td>
+<td>32 bytes</td>
+<td>32 bytes</td>
+</tr>
+</table>
+
+<h3>HMAC-SHA256</h3>
+<p>
+HMAC builds a keyed hash. The sender computes a tag over the message.
+The receiver recomputes the tag with the same key and compares it.
+</p>
+<pre>Key + Message
+     |
+   HMAC-SHA256
+     |
+    Tag (32 bytes)
+</pre>
+<p>wolfSSL APIs:</p>
+<pre>wc_HmacSetKey()
+wc_HmacUpdate()
+wc_HmacFinal()</pre>
+<div class="note">
+  The Week 3 HMAC demo currently copies the calculated tag as the
+  "received" tag and compares with <code>memcmp()</code>. That shows
+  generation and the success path. A tamper test is still open.
+</div>
+
+<h3>GMAC</h3>
+<p>
+GMAC is the authentication part of AES-GCM. It creates a tag over readable
+data and does not encrypt that data.
+</p>
+<pre>AES key + unique IV + readable message
+              |
+            GMAC
+              |
+             Tag
+</pre>
+<ul>
+<li>The message stays in plaintext.</li>
+<li>The IV must be unique for every tag under the same key.</li>
+<li>IV reuse with GMAC / GCM is dangerous.</li>
+</ul>
+<pre>wc_AesInit()
+wc_GmacSetKey()
+wc_GmacUpdate()
+wc_GmacVerify()
+wc_AesFree()</pre>
+<div class="note">
+  GMAC needs an IV because the GCM authentication construction binds the tag
+  to a nonce. A new IV makes each tag unique even if the same message is
+  authenticated twice.
+</div>
+
+<h3>CMAC</h3>
+<p>
+CMAC is a MAC built from a block cipher, here AES. Like HMAC and GMAC, it
+authenticates readable data. Unlike GMAC, CMAC does not take an IV.
+</p>
+<pre>AES key + readable message
+           |
+         CMAC
+           |
+          Tag
+</pre>
+<pre>wc_InitCmac()
+wc_CmacUpdate()
+wc_CmacFinal()
+wc_AesCmacVerify()</pre>
+<ul>
+<li><code>wc_InitCmac()</code> creates the CMAC context and loads the AES key.</li>
+<li><code>wc_CmacUpdate()</code> feeds message bytes. It can be called more than once.</li>
+<li><code>wc_CmacFinal()</code> writes the tag and releases the context.</li>
+<li><code>wc_AesCmacVerify()</code> recomputes the tag and compares it.</li>
+</ul>
+
+<h3>Comparison</h3>
+<table>
+<tr>
+<th>MAC</th>
+<th>Built from</th>
+<th>Needs IV?</th>
+<th>Encrypts?</th>
+<th>Week 3 file</th>
+</tr>
+<tr>
+<td>HMAC-SHA256</td>
+<td>SHA-256 + secret key</td>
+<td>No</td>
+<td>No</td>
+<td><code>01_HMAC_SHA256.c</code></td>
+</tr>
+<tr>
+<td>GMAC</td>
+<td>AES-GCM authentication</td>
+<td>Yes, unique per tag</td>
+<td>No</td>
+<td><code>02_GMAC.c</code></td>
+</tr>
+<tr>
+<td>CMAC</td>
+<td>AES as a MAC</td>
+<td>No</td>
+<td>No</td>
+<td><code>03_CMAC.c</code></td>
+</tr>
+</table>
+</section>
+
+<section id="hands-on" class="card">
+<h2>Part 3 — Hands-on C work recap</h2>
+<p>Build with <code>make</code> in <code>src/Week3</code>.</p>
+
+<h3><code>01_HMAC_SHA256.c</code></h3>
+<ol>
+<li>Load a 32-byte key with <code>wc_HmacSetKey()</code> and hash type <code>WC_SHA256</code>.</li>
+<li>Feed <code>Hello HMAC-SHA256</code> with <code>wc_HmacUpdate()</code>.</li>
+<li>Write the 32-byte tag with <code>wc_HmacFinal()</code>.</li>
+<li>Copy that tag as the received tag, then compare.</li>
+<li>Print <code>HMAC Validation: SUCCESS</code> when the two tags match.</li>
+</ol>
+
+<h3><code>02_GMAC.c</code></h3>
+<ol>
+<li>Initialize the AES object inside the GMAC context with <code>wc_AesInit()</code>.</li>
+<li>Load the AES-128 key with <code>wc_GmacSetKey()</code>.</li>
+<li>Create a 16-byte tag over the readable message with <code>wc_GmacUpdate()</code>.</li>
+<li>Verify the original message with <code>wc_GmacVerify()</code>.</li>
+<li>Flip one message byte and verify again. The modified message must fail.</li>
+<li>Release the context with <code>wc_AesFree()</code>.</li>
+</ol>
+
+<h3><code>03_CMAC.c</code></h3>
+<ol>
+<li>Call <code>wc_InitCmac()</code> with the AES-128 key and <code>WC_CMAC_AES</code>.</li>
+<li>Feed the readable message with <code>wc_CmacUpdate()</code>.</li>
+<li>Finish and write the 16-byte tag with <code>wc_CmacFinal()</code>.</li>
+<li>Verify the original message with <code>wc_AesCmacVerify()</code>.</li>
+<li>Flip one message byte and verify again. The modified message must fail.</li>
+</ol>
+
+<h3>What success and tamper output mean</h3>
+<table>
+<tr>
+<th>Program</th>
+<th>Success path</th>
+<th>Tamper path</th>
+</tr>
+<tr>
+<td>HMAC-SHA256</td>
+<td>Calculated tag equals the copied received tag.</td>
+<td>Not implemented yet.</td>
+</tr>
+<tr>
+<td>GMAC</td>
+<td>Original message and tag verify.</td>
+<td>Changed message is rejected.</td>
+</tr>
+<tr>
+<td>CMAC</td>
+<td>Original message and tag verify.</td>
+<td>Changed message is rejected.</td>
+</tr>
+</table>
+
+<h3>Run</h3>
+<pre>cd src/Week3
+make
+./01_HMAC_SHA256
+./02_GMAC
+./03_CMAC</pre>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 4 — Quick revision</h2>
+<table>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+<tr>
+<td>Why is encryption alone not enough?</td>
+<td>Ciphertext can be modified. Decryption still produces some plaintext.</td>
+</tr>
+<tr>
+<td>Hash vs HMAC?</td>
+<td>A hash is public. HMAC needs a secret key, so it can authenticate.</td>
+</tr>
+<tr>
+<td>Does a MAC hide the message?</td>
+<td>No. The message stays readable. The tag is the extra proof.</td>
+</tr>
+<tr>
+<td>Why does GMAC need an IV?</td>
+<td>The tag is bound to a nonce. The IV must be unique for each tag under a key.</td>
+</tr>
+<tr>
+<td>Does CMAC need an IV?</td>
+<td>No. The tag depends on the key and the message.</td>
+</tr>
+<tr>
+<td>If AES-GCM exists, why still learn HMAC / GMAC / CMAC?</td>
+<td>Many cases need authentication without encryption, or a custom protocol construction.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  hash vs HMAC → HMAC generate/verify → GMAC tag + unique IV → CMAC tag with no IV →
+  why MACs still matter when AEAD exists.
+  Week 4 then combines hiding and authentication.
+</div>
+
+<h3>Still open for Week 3</h3>
+<ul>
+<li>HMAC-SHA384 example</li>
+<li>HMAC tamper test</li>
+<li>Constant-time comparison instead of <code>memcmp()</code></li>
+</ul>
+</section>
+
+</main>
+
+<footer>
+Week 3 Message Authentication Notes • Recap for HMAC, GMAC, and CMAC
+</footer>
+
+</body>
+</html>

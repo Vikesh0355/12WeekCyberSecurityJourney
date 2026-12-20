@@ -91,7 +91,7 @@ footer {
 
 <header>
   <h1>Week 2 — Symmetric Encryption & AES</h1>
-  <p>Combined study notes from <code>Notes.c</code> and <code>Symmetric_Encryption</code></p>
+  <p>Symmetric encryption recap: AES modes, ChaCha20, and the Week 2 C programs</p>
 </header>
 
 <main>
@@ -99,105 +99,58 @@ footer {
 <div class="card">
   <div class="tag">Symmetric Cryptography</div>
   <div class="tag">AES</div>
-  <div class="tag">AEAD</div>
-  <div class="tag">GCM</div>
-  <div class="tag">CCM</div>
+  <div class="tag">ECB</div>
+  <div class="tag">CBC</div>
+  <div class="tag">CTR</div>
+  <div class="tag">ChaCha20</div>
   <div class="tag">wolfSSL</div>
 
   <div class="note">
-    <strong>Purpose:</strong> This document combines the two uploaded Week 2 notes into one Firefox-friendly HTML document.
-    The original terminology and technical points from the supplied notes are retained.
+    <strong>Purpose:</strong> Recap Week 2 confidentiality work: AES modes, ChaCha20, and the four C programs.
+    Use this page when you want a fast review of what each demo does.
   </div>
 
   <div class="toc">
     <strong>Contents</strong>
     <ol>
-      <li><a href="#source1">Part 1 — Notes.c: AEAD, GCM and CCM</a></li>
+      <li><a href="#source1">Part 1 — Why encryption alone is not enough</a></li>
       <li><a href="#source2">Part 2 — Symmetric Encryption & AES</a></li>
       <li><a href="#comparison">Part 3 — Combined Quick Revision</a></li>
+      <li><a href="#hands-on">Part 4 — Hands-on C work recap</a></li>
     </ol>
   </div>
 </div>
 
 <section id="source1" class="card">
-<h2>Part 1 — Notes.c: AEAD, AES-GCM and AES-CCM</h2>
+<h2>Part 1 — Why encryption alone is not enough</h2>
+<p>
+AES-GCM, AES-CCM, and the full AEAD notes now live in Week 4.
+Week 2 stays focused on confidentiality: ECB, CBC, CTR, and ChaCha20.
+</p>
 
-<pre>/* Ciphertext  hides the message 
-, but encryption alone doesn&#x27;t necessarily tell the receiver whether someone modified it.*/
+<pre>Ciphertext hides the message,
+but encryption alone does not tell the receiver whether someone modified it.
 
 Sender                         Attacker                 Receiver
 
 Plaintext
-   ↓
+   |
   AES
-   ↓
-Ciphertext  ───────────────→  Modify  ─────────────→  Modified ciphertext
-                                                        ↓
+   |
+Ciphertext  --------------->  Modify  --------------->  Modified ciphertext
+                                                        |
                                                        AES
-                                                        ↓
+                                                        |
                                                   Modified plaintext
-
-So modern secure communication generally wants AEAD:
-Authenticated Encryption with Associated Data
-
-AES-GCM and AES-CCM are both AEAD algorithms.
-
-
-They provide:
-1. Confidentiality → hide the plaintext
-2. Integrity → detect modification
-3. Authentication → verify that the ciphertext wasn&#x27;t altered
-4. AAD support → authenticate some data without encrypting it.
-
-
-What is the difference between AES-GCM and AES-CCM?
-AES-GCM and AES-CCM are both AEAD modes based on AES. They provide confidentiality and integrity and support associated authenticated data. GCM combines AES in counter mode for encryption 
-with GHASH for Authentication, whereas CCM combines AES-CTR with with CBC MAC. GCM is generally more parallelizable and faster on modern processor.
-CCM is commonly found in constrained embedded and wireless system. Both  require careful nonce management and nonce resue with the same key must be avoided.
-
-                    AES
-                     │
-             ┌───────┴───────┐
-             │               │
-            GCM             CCM
-             │               │
-       ┌─────┴─────┐   ┌─────┴─────┐
-       │           │   │           │
-      CTR        GHASH CTR      CBC-MAC
-       │           │   │           │
-       │           │   │           │
-       ▼           ▼   ▼           ▼
- Encryption   Auth.   Encryption  Auth.</pre>
+</pre>
 
 <h3>Key Takeaways</h3>
 <ul>
 <li>Ciphertext hides the message, but encryption alone does not necessarily detect modification.</li>
-<li>AEAD means <strong>Authenticated Encryption with Associated Data</strong>.</li>
-<li>AES-GCM and AES-CCM are AEAD algorithms.</li>
-<li>They provide confidentiality, integrity, authentication, and AAD support.</li>
-<li>GCM combines AES in counter mode with GHASH for authentication.</li>
-<li>CCM combines AES-CTR with CBC-MAC.</li>
-<li>GCM is generally more parallelizable and faster on modern processors.</li>
-<li>CCM is commonly found in constrained embedded and wireless systems.</li>
-<li>Both require careful nonce management; nonce reuse with the same key must be avoided.</li>
+<li>Week 2 modes ECB, CBC, and CTR provide confidentiality only.</li>
+<li>Week 3 covers standalone authentication with HMAC, GMAC, and CMAC.</li>
+<li>Week 4 covers AEAD: AES-GCM, AES-CCM, and ChaCha20-Poly1305.</li>
 </ul>
-
-<h3>Core Diagram</h3>
-<pre>
-                    AES
-                     │
-             ┌───────┴───────┐
-             │               │
-            GCM             CCM
-             │               │
-       ┌─────┴─────┐   ┌─────┴─────┐
-       │           │   │           │
-      CTR        GHASH CTR      CBC-MAC
-       │           │   │           │
-       │           │   │           │
-       ▼           ▼   ▼           ▼
- Encryption   Auth.   Encryption  Auth.
-</pre>
 </section>
 
 <section id="source2" class="card">
@@ -431,98 +384,37 @@ The same function is used for encryption and decryption.
 
 ---
 
-# 4.4 GCM (Galois/Counter Mode)
+# 4.4 ChaCha20 stream cipher
 
-GCM provides:
-
-* Encryption
-* Authentication
-* Integrity
-
-Internally,
+ChaCha20 is not AES. It is a stream cipher that generates a keystream
+and XORs it with the plaintext.
 
 ```
-AES-CTR Encryption
-
-+
-
-Authentication Tag
+Key + Nonce + Counter
+        |
+     ChaCha20
+        |
+    Keystream
+        |
+Plaintext XOR Keystream = Ciphertext
 ```
 
-Output:
-
-```
-Ciphertext
-
-+
-
-Authentication Tag
-```
-
-If someone changes even one bit,
-
-```
-Authentication fails
-```
-
-### Advantages
-
-* Very secure
-* No padding
-* Very fast
-* Modern standard
+- Key: 256 bits / 32 bytes
+- Nonce: 96 bits / 12 bytes
+- No padding, any message length
+- Same process is used to encrypt and decrypt
+- Never reuse the same key + nonce pair
 
 ### wolfSSL APIs
 
 ```c
-wc_AesGcmSetKey()
-
-wc_AesGcmEncrypt()
-
-wc_AesGcmDecrypt()
+wc_Chacha_SetKey()
+wc_Chacha_SetIV()
+wc_Chacha_Process()
 ```
 
----
-
-# 4.5 CCM (Counter with CBC-MAC)
-
-CCM also provides authenticated encryption.
-
-Internally,
-
-```
-CTR Encryption
-
-+
-
-CBC-MAC Authentication
-```
-
-Output:
-
-```
-Ciphertext
-
-+
-
-Authentication Tag
-```
-
-### Advantages
-
-* Secure
-* Common in embedded systems
-* Used in IoT
-
-### wolfSSL APIs
-
-```c
-wc_AesCcmSetKey()
-
-wc_AesCcmEncrypt()
-
-wc_AesCcmDecrypt()
-```
+GCM and CCM are AEAD modes. They are covered in Week 4, together with
+ChaCha20-Poly1305.
 
 ---
 
@@ -533,8 +425,7 @@ wc_AesCcmDecrypt()
 | ECB  | Yes        | No             | No       | Yes     | Rarely used         |
 | CBC  | Yes        | No             | Yes      | Yes     | Legacy systems      |
 | CTR  | Yes        | No             | Yes      | No      | Streaming           |
-| GCM  | Yes        | Yes            | Yes      | No      | Modern applications |
-| CCM  | Yes        | Yes            | Yes      | No      | Embedded systems    |
+| ChaCha20 | Yes    | No             | Yes      | No      | Stream cipher       |
 
 ---
 
@@ -572,7 +463,7 @@ Requirements:
 
 * Unique
 * Random (CBC)
-* Never reused with the same key (especially for GCM)
+* Never reused with the same key
 
 Example:
 
@@ -584,21 +475,7 @@ byte iv[16];
 
 ## Authentication Tag
 
-Generated only by authenticated modes like GCM and CCM.
-
-Example:
-
-```c
-byte tag[16];
-```
-
-The receiver verifies this tag during decryption.
-
-If verification fails,
-
-```
-Decryption fails
-```
+Authenticated modes that create a tag are covered in Week 4.
 
 ---
 
@@ -638,26 +515,14 @@ wc_AesCtrEncrypt()
 
 ---
 
-## GCM
+## ChaCha20
 
 ```c
-wc_AesGcmSetKey()
+wc_Chacha_SetKey()
 
-wc_AesGcmEncrypt()
+wc_Chacha_SetIV()
 
-wc_AesGcmDecrypt()
-```
-
----
-
-## CCM
-
-```c
-wc_AesCcmSetKey()
-
-wc_AesCcmEncrypt()
-
-wc_AesCcmDecrypt()
+wc_Chacha_Process()
 ```
 
 ---
@@ -667,11 +532,9 @@ wc_AesCcmDecrypt()
 | Scenario             | Recommended Mode |
 | -------------------- | ---------------- |
 | Learning AES         | CBC              |
-| Modern applications  | GCM              |
-| Streaming data       | CTR              |
-| Embedded/IoT         | CCM              |
+| Streaming data       | CTR or ChaCha20  |
 | Legacy compatibility | CBC              |
-| Production systems   | GCM              |
+| AEAD / modern TLS    | See Week 4       |
 
 ---
 
@@ -684,9 +547,7 @@ wc_AesCcmDecrypt()
 * **ECB** is simple but insecure for most uses.
 * **CBC** chains blocks using an IV but does not provide integrity.
 * **CTR** turns AES into a stream cipher and requires a unique counter/nonce.
-* **GCM** provides both encryption and authentication and is the recommended choice for new applications.
-* **CCM** also provides authenticated encryption and is commonly used in embedded systems.
-* **GCM and CCM require an AES key** and a **unique nonce** for every encryption with that key.
+* Encryption alone does not authenticate the data. AEAD modes are covered in Week 4.
 * In wolfSSL, initialize the appropriate AES context, set the key, and then call the mode-specific encrypt/decrypt APIs.
 
 This should serve as a solid reference for both AES concepts and their corresponding wolfSSL APIs.
@@ -730,43 +591,17 @@ This should serve as a solid reference for both AES concepts and their correspon
 <td>Turns AES into a stream-cipher-like construction; nonce/counter reuse must be avoided.</td>
 </tr>
 <tr>
-<td>GCM</td>
+<td>ChaCha20</td>
 <td>Yes</td>
-<td>Yes</td>
-<td>CTR + GHASH; AEAD; highly parallelizable.</td>
-</tr>
-<tr>
-<td>CCM</td>
-<td>Yes</td>
-<td>Yes</td>
-<td>CTR + CBC-MAC; AEAD; commonly used in embedded/IoT environments.</td>
+<td>No</td>
+<td>Stream cipher with a 32-byte key and 12-byte nonce; same process encrypts and decrypts.</td>
 </tr>
 </table>
 
-<h3>GCM vs CCM — Interview Memory Trick</h3>
-<pre>
-AES-GCM = AES-CTR + GHASH
-AES-CCM = AES-CTR + CBC-MAC
-</pre>
-
-<h3>AEAD Mental Model</h3>
-<pre>
-                 AEAD
-                  │
-       ┌──────────┴──────────┐
-       │                     │
- Confidentiality         Integrity
-       │                     │
-       ▼                     ▼
-   Ciphertext             Tag
-
-AAD = authenticated data that is not encrypted
-</pre>
-
 <h3>Nonce / IV Reminder</h3>
 <div class="note">
-  The supplied notes emphasize that GCM and CCM require careful nonce management.
-  In particular, nonce reuse with the same key must be avoided.
+  CBC and CTR need a unique IV or counter for each encryption under the same key.
+  AEAD nonce rules are covered in Week 4.
 </div>
 
 <h3>wolfSSL API Quick Reference</h3>
@@ -775,8 +610,7 @@ AAD = authenticated data that is not encrypted
 <tr><td>ECB</td><td><code>wc_AesSetKey()</code>, <code>wc_AesEcbEncrypt()</code>, <code>wc_AesEcbDecrypt()</code></td></tr>
 <tr><td>CBC</td><td><code>wc_AesSetKey()</code>, <code>wc_AesCbcEncrypt()</code>, <code>wc_AesCbcDecrypt()</code></td></tr>
 <tr><td>CTR</td><td><code>wc_AesSetKey()</code>, <code>wc_AesCtrEncrypt()</code></td></tr>
-<tr><td>GCM</td><td><code>wc_AesGcmSetKey()</code>, <code>wc_AesGcmEncrypt()</code>, <code>wc_AesGcmDecrypt()</code></td></tr>
-<tr><td>CCM</td><td><code>wc_AesCcmSetKey()</code>, <code>wc_AesCcmEncrypt()</code>, <code>wc_AesCcmDecrypt()</code></td></tr>
+<tr><td>ChaCha20</td><td><code>wc_Chacha_SetKey()</code>, <code>wc_Chacha_SetIV()</code>, <code>wc_Chacha_Process()</code></td></tr>
 </table>
 
 <h3>Fast Interview Revision</h3>
@@ -785,24 +619,85 @@ AAD = authenticated data that is not encrypted
 <li><strong>What is AES block size?</strong> 128 bits / 16 bytes.</li>
 <li><strong>What are AES key sizes?</strong> 128, 192 and 256 bits.</li>
 <li><strong>Why are modes needed?</strong> AES operates on fixed-size blocks; modes define how blocks are processed for larger data and different security properties.</li>
-<li><strong>What is AEAD?</strong> Authenticated Encryption with Associated Data.</li>
-<li><strong>What does GCM use for authentication?</strong> GHASH.</li>
-<li><strong>What does CCM use for authentication?</strong> CBC-MAC.</li>
-<li><strong>What do GCM and CCM use for encryption?</strong> Counter mode / CTR.</li>
-<li><strong>What is AAD?</strong> Data that is authenticated but not encrypted.</li>
-<li><strong>What is the major nonce rule?</strong> Avoid nonce reuse with the same key.</li>
+<li><strong>Why is ECB unsafe?</strong> Identical plaintext blocks produce identical ciphertext blocks.</li>
+<li><strong>What is the major nonce rule for CTR?</strong> Avoid nonce/counter reuse with the same key.</li>
+<li><strong>Is ChaCha20 a block cipher?</strong> No. It is a stream cipher that XORs plaintext with a keystream.</li>
+<li><strong>Which wolfSSL API encrypts and decrypts ChaCha20?</strong> <code>wc_Chacha_Process()</code> after the key and IV are set again.</li>
 </ol>
 
 <div class="note">
   <strong>Study sequence:</strong>
-  AES basics → block size/key size → modes → ECB → CBC → CTR → AEAD → GCM → CCM → nonce/IV → authentication tag → wolfSSL APIs.
+  AES basics → block size/key size → modes → ECB → CBC → CTR → ChaCha20.
+  AEAD, GCM, CCM, and authentication tags continue in Week 4.
 </div>
+</section>
+
+<section id="hands-on" class="card">
+<h2>Part 4 — Hands-on C work recap</h2>
+<p>
+These four programs hide data with a shared secret key. They do not
+create an authentication tag. Build them with <code>make</code> in
+<code>src/Week2</code>.
+</p>
+
+<table>
+<tr>
+<th>File</th>
+<th>What the program does</th>
+<th>Main wolfSSL APIs</th>
+</tr>
+<tr>
+<td><code>01_AES_ECB.c</code></td>
+<td>Encrypts and decrypts one 16-byte AES block. Identical plaintext blocks would produce identical ciphertext, which is why ECB is only a learning demo.</td>
+<td><code>wc_AesInit()</code>, <code>wc_AesSetKey()</code>, <code>wc_AesEcbEncrypt()</code>, <code>wc_AesEcbDecrypt()</code>, <code>wc_AesFree()</code></td>
+</tr>
+<tr>
+<td><code>02_AES_CBC.c</code></td>
+<td>Encrypts one 16-byte block with a 16-byte IV. Each block is XORed with the previous ciphertext, or with the IV for the first block. wolfSSL CBC does not add PKCS#7 padding, so this demo uses an exact block size.</td>
+<td><code>wc_AesSetKey()</code> with IV, <code>wc_AesCbcEncrypt()</code>, <code>wc_AesCbcDecrypt()</code></td>
+</tr>
+<tr>
+<td><code>03_AES_CTR.c</code></td>
+<td>Turns AES into a stream. AES encrypts a counter, then the keystream is XORed with plaintext. The message can be any length. Decryption uses the same <code>wc_AesCtrEncrypt()</code> call after resetting the counter to the original IV.</td>
+<td><code>wc_AesSetKey()</code>, <code>wc_AesCtrEncrypt()</code></td>
+</tr>
+<tr>
+<td><code>04_ChaCha20.c</code></td>
+<td>Encrypts <code>Hello ChaCha20!</code> with a 32-byte key and 12-byte nonce. Decryption sets the same key and IV again, then processes the ciphertext. ChaCha20 hides data only.</td>
+<td><code>wc_Chacha_SetKey()</code>, <code>wc_Chacha_SetIV()</code>, <code>wc_Chacha_Process()</code></td>
+</tr>
+</table>
+
+<h3>Common flow in the AES demos</h3>
+<ol>
+<li>Initialize an AES context with <code>wc_AesInit()</code>.</li>
+<li>Load the key with <code>wc_AesSetKey()</code>. CBC and CTR also pass the IV here.</li>
+<li>Call the mode-specific encrypt API.</li>
+<li>Create a second context, reload the same key and IV, then decrypt.</li>
+<li>Release both contexts with <code>wc_AesFree()</code>.</li>
+</ol>
+
+<h3>What Week 2 does not prove</h3>
+<div class="note">
+  After decryption, the plaintext matches. That only shows the key, IV,
+  and algorithm were used correctly. If an attacker flipped bits in the
+  ciphertext, these modes would still decrypt to some modified plaintext.
+  Standalone authentication is Week 3. Authenticated encryption is Week 4.
+</div>
+
+<h3>Run</h3>
+<pre>cd src/Week2
+make
+./01_AES_ECB
+./02_AES_CBC
+./03_AES_CTR
+./04_ChaCha20</pre>
 </section>
 
 </main>
 
 <footer>
-Week 2 Symmetric Encryption Notes • Combined from the uploaded source files
+Week 2 Symmetric Encryption Notes • Recap for ECB, CBC, CTR, and ChaCha20
 </footer>
 
 </body>

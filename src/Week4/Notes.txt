@@ -1,0 +1,68 @@
+Week 4 - Authenticated Encryption
+=================================
+
+Focus
+-----
+Week 4 combines confidentiality, integrity, and authentication.
+AEAD means Authenticated Encryption with Associated Data.
+
+These algorithms encrypt the plaintext and also create an
+authentication tag. The receiver decrypts only if the tag is valid.
+AAD is authenticated and left in plaintext.
+
+Topics
+------
+- Confidentiality, integrity, authentication
+- AES-GCM
+- AES-CCM
+- ChaCha20-Poly1305
+- Authentication tag
+- Nonce
+- AAD
+- Replay / nonce reuse
+
+Hands-on files
+--------------
+01_AES_GCM.c              AES-GCM: ciphertext + tag + AAD
+02_AES_CCM.c              AES-CCM: CTR encryption + CBC-MAC
+03_ChaCha20_Poly1305.c    ChaCha20 encryption + Poly1305 tag
+chacha20_explanation.html ChaCha20 vs ChaCha20-Poly1305 notes
+
+Recap page
+----------
+Week4_Authenticated_Encryption_Notes.html
+
+Build
+-----
+cd src/Week4
+make
+make clean
+./01_AES_GCM
+./02_AES_CCM
+./03_ChaCha20_Poly1305
+
+Key reminders
+-------------
+- Ciphertext hides the message, but encryption alone does not detect
+  modification. AEAD adds that check.
+- AEAD provides confidentiality, integrity, authentication, and AAD.
+- GCM = AES-CTR encryption + GHASH authentication
+- CCM = AES-CTR encryption + CBC-MAC authentication
+- ChaCha20-Poly1305 = ChaCha20 encryption + Poly1305 authentication
+- GCM is generally faster and more parallelizable on modern CPUs.
+- CCM is common in constrained embedded and wireless systems.
+- Never reuse the same nonce with the same key
+- If the tag check fails, reject the message
+
+wolfSSL APIs
+------------
+AES-GCM: wc_AesGcmSetKey(), wc_AesGcmEncrypt(), wc_AesGcmDecrypt()
+AES-CCM: wc_AesCcmSetKey(), wc_AesCcmEncrypt(), wc_AesCcmDecrypt()
+ChaCha20-Poly1305: wc_ChaCha20Poly1305_Encrypt(),
+                   wc_ChaCha20Poly1305_Decrypt()
+
+Still open for Week 4
+---------------------
+- Tamper tests that show decrypt/verify fails
+- Short notes on replay attacks
+- Why modern TLS prefers AEAD ciphers

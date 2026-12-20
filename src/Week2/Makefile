@@ -9,7 +9,7 @@ LDFLAGS = -L$(WOLFSSL)/src/.libs \
 
 LIBS = -lwolfssl
 
-all: 01_AES_ECB 02_AES_CBC 03_AES_CTR 04_AES_GCM 05_AES_CCM Chacha20 ChaCha20_Poly1305
+all: 01_AES_ECB 02_AES_CBC 03_AES_CTR 04_ChaCha20
 
 01_AES_ECB: 01_AES_ECB.c
 	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
@@ -20,18 +20,8 @@ all: 01_AES_ECB 02_AES_CBC 03_AES_CTR 04_AES_GCM 05_AES_CCM Chacha20 ChaCha20_Po
 03_AES_CTR: 03_AES_CTR.c
 	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
 
-04_AES_GCM: 04_AES_GCM.c
-	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
-
-05_AES_CCM: 05_AES_CCM.c
-	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
-
-
-Chacha20: ChaCha20.c
-	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
-
-ChaCha20_Poly1305: ChaCha20_Poly1305.c
+04_ChaCha20: 04_ChaCha20.c
 	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
 
 clean:
-	rm -f 01_AES_ECB 02_AES_CBC 03_AES_CTR 04_AES_GCM 05_AES_CCM Chacha20 ChaCha20_Poly1305
+	rm -f 01_AES_ECB 02_AES_CBC 03_AES_CTR 04_ChaCha20 Chacha20 ChaCha20

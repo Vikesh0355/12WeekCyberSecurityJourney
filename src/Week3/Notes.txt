@@ -29,6 +29,10 @@ Hands-on files
 03_CMAC.c           Generate an AES-CMAC tag over readable data, verify it,
                     then change one byte and show verification fails
 
+Recap page
+----------
+Week3_Message_Authentication_Notes.html
+
 HMAC-SHA256 currently calculates a tag, copies it as the "received"
 tag, and compares the two values. That shows generation and the
 success path of verification.

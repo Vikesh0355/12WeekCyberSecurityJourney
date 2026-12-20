@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 4 - Authenticated Encryption Notes</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 4 — Authenticated Encryption</h1>
+  <p>Recap of AES-GCM, AES-CCM, ChaCha20-Poly1305, and the Week 4 C programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">AEAD</div>
+  <div class="tag">AES-GCM</div>
+  <div class="tag">AES-CCM</div>
+  <div class="tag">ChaCha20-Poly1305</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>Purpose:</strong> Recap Week 4 work. These programs hide the plaintext
+    and also create a tag. Decryption succeeds only if the tag is valid.
+    Extra ChaCha20 diagrams live in
+    <a href="chacha20_explanation.html">chacha20_explanation.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#aead">Part 1 — What AEAD does</a></li>
+      <li><a href="#algorithms">Part 2 — GCM, CCM, and ChaCha20-Poly1305</a></li>
+      <li><a href="#hands-on">Part 3 — Hands-on C work recap</a></li>
+      <li><a href="#revision">Part 4 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="aead" class="card">
+<h2>Part 1 — What AEAD does</h2>
+<p>
+Week 2 hid data. Week 3 authenticated readable data. Week 4 does both in one
+operation. AEAD means <strong>Authenticated Encryption with Associated Data</strong>.
+</p>
+
+<pre>Plaintext ----------------------+
+                                |
+Key + Nonce + AAD ----------> AEAD
+                                |
+                     Ciphertext + Tag
+
+Receiver:
+  Recompute / check the tag
+  If the tag is valid, decrypt
+  If the tag is invalid, reject
+</pre>
+
+<h3>Four outputs / inputs to remember</h3>
+<table>
+<tr><th>Item</th><th>Meaning</th></tr>
+<tr><td>Plaintext</td><td>The secret message. It is encrypted.</td></tr>
+<tr><td>Ciphertext</td><td>The hidden message.</td></tr>
+<tr><td>Authentication tag</td><td>Proof that ciphertext, nonce, and AAD were not changed.</td></tr>
+<tr><td>AAD</td><td>Associated data. Authenticated, but left in plaintext. Example: a device ID.</td></tr>
+<tr><td>Nonce / IV</td><td>Must be unique for every encryption under the same key. It is not secret.</td></tr>
+</table>
+
+<h3>Key takeaways</h3>
+<ul>
+<li>AEAD provides confidentiality, integrity, and authentication together.</li>
+<li>AAD is authenticated without being encrypted.</li>
+<li>If the tag check fails, reject the message. Do not trust the decrypted bytes.</li>
+<li>Never reuse the same nonce with the same key.</li>
+<li>Modern TLS prefers AEAD ciphers because they protect secrecy and detect modification in one step.</li>
+</ul>
+</section>
+
+<section id="algorithms" class="card">
+<h2>Part 2 — GCM, CCM, and ChaCha20-Poly1305</h2>
+
+<h3>AES-GCM</h3>
+<pre>AES-CTR encryption + GHASH authentication
+
+Plaintext --> AES-CTR --> Ciphertext
+AAD + Ciphertext --> GHASH --> Tag
+</pre>
+<ul>
+<li>Fast and parallelizable on modern CPUs.</li>
+<li>Common in TLS and modern applications.</li>
+<li>Uses a 12-byte nonce in these demos and a 16-byte tag.</li>
+</ul>
+<pre>wc_AesInit()
+wc_AesGcmSetKey()
+wc_AesGcmEncrypt()
+wc_AesGcmDecrypt()
+wc_AesFree()</pre>
+
+<h3>AES-CCM</h3>
+<pre>AES-CTR encryption + CBC-MAC authentication
+
+Plaintext --> AES-CTR --> Ciphertext
+AAD + message --> CBC-MAC --> Tag
+</pre>
+<ul>
+<li>Also provides authenticated encryption.</li>
+<li>Common in constrained embedded and wireless systems.</li>
+<li>Uses a nonce that must not be reused with the same key.</li>
+</ul>
+<pre>wc_AesInit()
+wc_AesCcmSetKey()
+wc_AesCcmEncrypt()
+wc_AesCcmDecrypt()
+wc_AesFree()</pre>
+
+<h3>ChaCha20-Poly1305</h3>
+<pre>ChaCha20 encryption + Poly1305 authentication
+
+Plaintext --> ChaCha20 --> Ciphertext
+AAD + Ciphertext --> Poly1305 --> Tag
+</pre>
+<ul>
+<li>Week 2 ChaCha20 only hid data.</li>
+<li>Week 4 ChaCha20-Poly1305 hides data and creates a tag.</li>
+<li>Uses a 32-byte key and a 12-byte nonce in this demo.</li>
+</ul>
+<pre>wc_ChaCha20Poly1305_Encrypt()
+wc_ChaCha20Poly1305_Decrypt()</pre>
+
+<h3>Comparison</h3>
+<table>
+<tr>
+<th>Algorithm</th>
+<th>Encryption</th>
+<th>Authentication</th>
+<th>Typical use</th>
+<th>Week 4 file</th>
+</tr>
+<tr>
+<td>AES-GCM</td>
+<td>AES-CTR</td>
+<td>GHASH</td>
+<td>Modern applications and TLS</td>
+<td><code>01_AES_GCM.c</code></td>
+</tr>
+<tr>
+<td>AES-CCM</td>
+<td>AES-CTR</td>
+<td>CBC-MAC</td>
+<td>Embedded / IoT / wireless</td>
+<td><code>02_AES_CCM.c</code></td>
+</tr>
+<tr>
+<td>ChaCha20-Poly1305</td>
+<td>ChaCha20</td>
+<td>Poly1305</td>
+<td>Software-friendly AEAD, also used in TLS</td>
+<td><code>03_ChaCha20_Poly1305.c</code></td>
+</tr>
+</table>
+
+<div class="note">
+  GCM vs CCM memory trick:<br>
+  AES-GCM = AES-CTR + GHASH<br>
+  AES-CCM = AES-CTR + CBC-MAC
+</div>
+</section>
+
+<section id="hands-on" class="card">
+<h2>Part 3 — Hands-on C work recap</h2>
+<p>Build with <code>make</code> in <code>src/Week4</code>.</p>
+
+<h3><code>01_AES_GCM.c</code></h3>
+<ol>
+<li>Initialize an AES context and load the AES-128 key with <code>wc_AesGcmSetKey()</code>.</li>
+<li>Encrypt <code>Hello AES GCM!</code> with a 12-byte nonce and AAD <code>Device-ID: Qualcomm-001</code>.</li>
+<li><code>wc_AesGcmEncrypt()</code> writes ciphertext and a 16-byte tag.</li>
+<li>Create a second context, reload the key, and call <code>wc_AesGcmDecrypt()</code> with the same nonce, tag, and AAD.</li>
+<li>If authentication fails, the demo clears the output and stops. On success it prints the plaintext.</li>
+</ol>
+
+<h3><code>02_AES_CCM.c</code></h3>
+<ol>
+<li>Initialize an AES context and load the key with <code>wc_AesCcmSetKey()</code>.</li>
+<li>Encrypt <code>Hello AES CCM!</code> with the same style of nonce and AAD.</li>
+<li><code>wc_AesCcmEncrypt()</code> writes ciphertext and a 16-byte tag.</li>
+<li><code>wc_AesCcmDecrypt()</code> decrypts and checks the tag. The demo prints success or failure from the return code.</li>
+</ol>
+
+<h3><code>03_ChaCha20_Poly1305.c</code></h3>
+<ol>
+<li>Prepare a 32-byte key, 12-byte IV, AAD, and plaintext.</li>
+<li><code>wc_ChaCha20Poly1305_Encrypt()</code> produces ciphertext and a 16-byte tag.</li>
+<li><code>wc_ChaCha20Poly1305_Decrypt()</code> checks the tag first. It decrypts only if the tag is valid.</li>
+<li>The demo compares the recovered plaintext with the original message.</li>
+</ol>
+
+<h3>Inputs each demo must keep together</h3>
+<table>
+<tr>
+<th>Value</th>
+<th>Sender uses it to</th>
+<th>Receiver needs it to</th>
+</tr>
+<tr>
+<td>Key</td>
+<td>Encrypt and create the tag</td>
+<td>Check the tag and decrypt</td>
+</tr>
+<tr>
+<td>Nonce / IV</td>
+<td>Make this encryption unique</td>
+<td>Recompute the same operation</td>
+</tr>
+<tr>
+<td>AAD</td>
+<td>Bind extra readable data to the tag</td>
+<td>Confirm that extra data was not changed</td>
+</tr>
+<tr>
+<td>Ciphertext</td>
+<td>Send the hidden message</td>
+<td>Recover the plaintext after the tag check</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td>Prove the packet is authentic</td>
+<td>Accept or reject the packet</td>
+</tr>
+</table>
+
+<h3>Run</h3>
+<pre>cd src/Week4
+make
+./01_AES_GCM
+./02_AES_CCM
+./03_ChaCha20_Poly1305</pre>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 4 — Quick revision</h2>
+<table>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+<tr>
+<td>What is AEAD?</td>
+<td>Authenticated Encryption with Associated Data.</td>
+</tr>
+<tr>
+<td>What does GCM use for authentication?</td>
+<td>GHASH.</td>
+</tr>
+<tr>
+<td>What does CCM use for authentication?</td>
+<td>CBC-MAC.</td>
+</tr>
+<tr>
+<td>What do GCM and CCM use for encryption?</td>
+<td>AES counter mode.</td>
+</tr>
+<tr>
+<td>What is AAD?</td>
+<td>Data that is authenticated but not encrypted.</td>
+</tr>
+<tr>
+<td>What is the major nonce rule?</td>
+<td>Never reuse a nonce with the same key.</td>
+</tr>
+<tr>
+<td>What should the receiver do if the tag fails?</td>
+<td>Reject the message. Do not use the decrypted output.</td>
+</tr>
+<tr>
+<td>Why does TLS prefer AEAD?</td>
+<td>One operation hides the data and detects modification.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  why encryption alone is not enough → AEAD model → nonce, tag, AAD →
+  AES-GCM → AES-CCM → ChaCha20-Poly1305 → reject on tag failure.
+</div>
+
+<h3>Still open for Week 4</h3>
+<ul>
+<li>Tamper tests that show decrypt/verify fails</li>
+<li>Short notes on replay attacks</li>
+<li>A written explanation of why modern TLS prefers AEAD ciphers</li>
+</ul>
+</section>
+
+</main>
+
+<footer>
+Week 4 Authenticated Encryption Notes • Recap for GCM, CCM, and ChaCha20-Poly1305
+</footer>
+
+</body>
+</html>
