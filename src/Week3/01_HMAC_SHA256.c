@@ -1,136 +1,260 @@
+/***************************************************************************************************
+ * @file    01_HMAC_SHA256.c
+ * @brief   Week 3 study example: HMAC-SHA256 generate, verify, and tamper check.
+ *
+ * HMAC mixes a secret key into SHA-256. The sender computes a tag over the
+ * message. The receiver recomputes the tag with the same key and accepts
+ * the message only when the tags match. A changed message must fail.
+ *
+ * Main wolfCrypt HMAC APIs used in this file:
+ *
+ *   wc_HmacSetKey(hmac, type, key, keySz)
+ *     Initialize the HMAC context and load the secret key.
+ *     type is WC_SHA256 for HMAC-SHA256.
+ *     keySz is 32 bytes in this example.
+ *     Return 0 on success.
+ *
+ *   wc_HmacUpdate(hmac, msg, length)
+ *     Feed message bytes into the HMAC context.
+ *     Return 0 on success.
+ *
+ *   wc_HmacFinal(hmac, hash)
+ *     Finish the calculation and write the 32-byte tag to hash.
+ *     Return 0 on success.
+ *
+ *   wc_HmacFree(hmac)
+ *     Release the HMAC context.
+ *
+ * Coding notes (MISRA C):
+ * - Named constants instead of magic numbers
+ * - Fixed-width integer types
+ * - All API return values checked
+ * - Pointer parameters that are not modified are const
+ * - One exit point per function
+ * - Braces on every if / for / while
+ **************************************************************************************************/
+
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#include <wolfssl/options.h>
-#include <wolfssl/wolfcrypt/hmac.h>
-#include <wolfssl/wolfcrypt/sha256.h>
+#include <wolfssl/options.h>               /* Generated wolfSSL build options. */
+#include <wolfssl/wolfcrypt/hmac.h>        /* Declares Hmac and the wc_Hmac* APIs. */
+#include <wolfssl/wolfcrypt/sha256.h>      /* Declares WC_SHA256_DIGEST_SIZE. */
+#include <wolfssl/wolfcrypt/types.h>       /* Declares wolfCrypt types such as byte and word32. */
 
-#define KEY_SIZE  32
-#define HMAC_SIZE 32
+#define HMAC_OK                  ((int32_t)0)
+#define HMAC_ERROR               ((int32_t)1)
+#define HMAC_KEY_SIZE_BYTES      ((uint32_t)32U)
+#define HMAC_TAG_SIZE_BYTES      ((uint32_t)WC_SHA256_DIGEST_SIZE)
+#define HMAC_TAMPER_INDEX        ((uint32_t)0U)
 
+static void print_hex(const char *label, const uint8_t *data, uint32_t length);
+static int32_t hmac_sha256_message(const uint8_t *key,
+                                   const uint8_t *message,
+                                   uint32_t message_length,
+                                   uint8_t *tag);
+static int32_t hmac_sha256_verify(const uint8_t *key,
+                                  const uint8_t *message,
+                                  uint32_t message_length,
+                                  const uint8_t *received_tag);
+
+/***************************************************************************************************
+ * @brief Print a byte buffer as hexadecimal.
+ **************************************************************************************************/
+static void print_hex(const char *label, const uint8_t *data, uint32_t length)
+{
+    uint32_t index = 0U;
+
+    if ((label != NULL) && (data != NULL))
+    {
+        (void)printf("%s", label);
+
+        for (index = 0U; index < length; index++)
+        {
+            (void)printf("%02X", data[index]);
+        }
+
+        (void)printf("\n");
+    }
+}
+
+/***************************************************************************************************
+ * @brief Compute HMAC-SHA256 over an in-memory message.
+ **************************************************************************************************/
+static int32_t hmac_sha256_message(const uint8_t *key,
+                                   const uint8_t *message,
+                                   uint32_t message_length,
+                                   uint8_t *tag)
+{
+    int32_t status = HMAC_ERROR;
+    int wolf_status = 0;
+    int initialized = 0;
+    Hmac hmac_ctx;
+
+    if ((key != NULL) &&
+        (message != NULL) &&
+        (tag != NULL) &&
+        (message_length > 0U))
+    {
+        (void)memset(&hmac_ctx, 0, sizeof(hmac_ctx));
+
+        /* Initialize HMAC-SHA256 and load the secret key. */
+        wolf_status = wc_HmacSetKey(&hmac_ctx, WC_SHA256, key, HMAC_KEY_SIZE_BYTES);
+
+        if (wolf_status == 0)
+        {
+            initialized = 1;
+
+            /* Feed the message bytes into HMAC-SHA256. */
+            wolf_status = wc_HmacUpdate(&hmac_ctx, message, (word32)message_length);
+        }
+
+        if (wolf_status == 0)
+        {
+            /* Finish HMAC-SHA256 and write the 32-byte tag. */
+            wolf_status = wc_HmacFinal(&hmac_ctx, tag);
+        }
+
+        if (wolf_status == 0)
+        {
+            status = HMAC_OK;
+        }
+        else
+        {
+            (void)printf("HMAC-SHA256 failed: %d\n", wolf_status);
+        }
+
+        if (initialized != 0)
+        {
+            /* Release the HMAC context. */
+            wc_HmacFree(&hmac_ctx);
+        }
+    }
+
+    return status;
+}
+
+/***************************************************************************************************
+ * @brief Recompute HMAC-SHA256 and compare it with the received tag.
+ **************************************************************************************************/
+static int32_t hmac_sha256_verify(const uint8_t *key,
+                                  const uint8_t *message,
+                                  uint32_t message_length,
+                                  const uint8_t *received_tag)
+{
+    int32_t status = HMAC_ERROR;
+    uint8_t calculated_tag[HMAC_TAG_SIZE_BYTES];
+
+    if ((key != NULL) &&
+        (message != NULL) &&
+        (received_tag != NULL) &&
+        (message_length > 0U))
+    {
+        (void)memset(calculated_tag, 0, sizeof(calculated_tag));
+
+        /* Recompute the tag on the receiver side. */
+        status = hmac_sha256_message(key, message, message_length, calculated_tag);
+
+        if (status == HMAC_OK)
+        {
+            if (memcmp(calculated_tag, received_tag, (size_t)HMAC_TAG_SIZE_BYTES) != 0)
+            {
+                status = HMAC_ERROR;
+            }
+        }
+    }
+
+    return status;
+}
+
+/***************************************************************************************************
+ * @brief Demonstrate HMAC-SHA256 generation, verification, and a tamper failure.
+ **************************************************************************************************/
 int main(void)
 {
-    Hmac hmac;
+    int32_t status = HMAC_ERROR;
+    uint32_t message_length = 0U;
 
-    /* 256-bit secret key */
-    const byte key[KEY_SIZE] = {
-        0x00, 0x01, 0x02, 0x03,
-        0x04, 0x05, 0x06, 0x07,
-        0x08, 0x09, 0x0A, 0x0B,
-        0x0C, 0x0D, 0x0E, 0x0F,
-        0x10, 0x11, 0x12, 0x13,
-        0x14, 0x15, 0x16, 0x17,
-        0x18, 0x19, 0x1A, 0x1B
+    /* Study key only. Production code must keep this secret. */
+    static const uint8_t hmac_key[HMAC_KEY_SIZE_BYTES] =
+    {
+        0x00U, 0x01U, 0x02U, 0x03U,
+        0x04U, 0x05U, 0x06U, 0x07U,
+        0x08U, 0x09U, 0x0AU, 0x0BU,
+        0x0CU, 0x0DU, 0x0EU, 0x0FU,
+        0x10U, 0x11U, 0x12U, 0x13U,
+        0x14U, 0x15U, 0x16U, 0x17U,
+        0x18U, 0x19U, 0x1AU, 0x1BU
     };
 
-    const byte message[] = "Hello HMAC-SHA256";
+    static const uint8_t plaintext_message[] = "Hello HMAC-SHA256";
+    uint8_t tampered_message[sizeof(plaintext_message)];
+    uint8_t sender_tag[HMAC_TAG_SIZE_BYTES];
 
-    byte calculatedHmac[HMAC_SIZE];
-    byte receivedHmac[HMAC_SIZE];
+    (void)memset(sender_tag, 0, sizeof(sender_tag));
+    (void)memset(tampered_message, 0, sizeof(tampered_message));
 
-    int ret;
+    message_length = (uint32_t)(sizeof(plaintext_message) - 1U);
 
-    printf("========================================\n");
-    printf("        HMAC-SHA256 Example\n");
-    printf("========================================\n");
+    (void)printf("========================================\n");
+    (void)printf("HMAC-SHA256 Example\n");
+    (void)printf("========================================\n");
+    (void)printf("Message : %s\n", plaintext_message);
 
-    printf("Message: %s\n", message);
+    /* Calls wc_HmacSetKey(), wc_HmacUpdate(), and wc_HmacFinal() to create the sender tag. */
+    status = hmac_sha256_message(hmac_key,
+                                 plaintext_message,
+                                 message_length,
+                                 sender_tag);
 
-    /*
-     * ==========================================
-     * HMAC CALCULATION
-     * ==========================================
-     */
-
-    ret = wc_HmacSetKey(
-        &hmac,
-        WC_SHA256,
-        key,
-        KEY_SIZE
-    );
-
-    if (ret != 0) {
-        printf("HMAC SetKey failed: %d\n", ret);
-        return 1;
-    }
-
-    ret = wc_HmacUpdate(
-        &hmac,
-        message,
-        strlen((const char *)message)
-    );
-
-    if (ret != 0) {
-        printf("HMAC Update failed: %d\n", ret);
-        return 1;
-    }
-
-    ret = wc_HmacFinal(
-        &hmac,
-        calculatedHmac
-    );
-
-    if (ret != 0) {
-        printf("HMAC Final failed: %d\n", ret);
-        return 1;
-    }
-
-    /*
-     * Print calculated HMAC
-     */
-
-    printf("Calculated HMAC: ");
-
-    for (int i = 0; i < HMAC_SIZE; i++) {
-        printf("%02X", calculatedHmac[i]);
-    }
-
-    printf("\n");
-
-    /*
-     * ==========================================
-     * SIMULATE RECEIVED HMAC
-     * ==========================================
-     *
-     * In a real system, the receiver would
-     * receive the HMAC along with the message.
-     *
-     * Here we copy the calculated HMAC to
-     * simulate a correctly received HMAC.
-     */
-
-    memcpy(
-        receivedHmac,
-        calculatedHmac,
-        HMAC_SIZE
-    );
-
-    /*
-     * ==========================================
-     * HMAC VALIDATION
-     * ==========================================
-     */
-
-    if (memcmp(
-            calculatedHmac,
-            receivedHmac,
-            HMAC_SIZE) == 0)
+    if (status == HMAC_OK)
     {
-        printf("HMAC Validation: SUCCESS\n");
-        printf("Message is authentic and unchanged.\n");
+        print_hex("Sender tag : ", sender_tag, HMAC_TAG_SIZE_BYTES);
+
+        /* Receiver recomputes the tag and compares it with the sender tag. */
+        status = hmac_sha256_verify(hmac_key,
+                                    plaintext_message,
+                                    message_length,
+                                    sender_tag);
+    }
+
+    if (status == HMAC_OK)
+    {
+        (void)printf("HMAC verification: SUCCESS\n");
+        (void)printf("Message is authentic and unchanged.\n");
     }
     else
     {
-        printf("HMAC Validation: FAILED\n");
-        printf("Message authentication failed.\n");
+        (void)printf("HMAC verification: FAILED\n");
     }
 
-    return 0;
-}
+    if (status == HMAC_OK)
+    {
+        (void)memcpy(tampered_message, plaintext_message, sizeof(plaintext_message));
+        tampered_message[HMAC_TAMPER_INDEX] ^= (uint8_t)0x01U;
 
-/* IF AES-GCM, AES-CCM can do the authencated encryption then why do we need HMAC-SHA256, GMAC, CMAC? */
-/* Ans:We still need HMAC-SHA256, GMAC, CMAC, Poly1305 because AES-GCM, AES-CCM force you to encrypt the data ,
- whereas many cryptographic taskproviding authencity without hiding the data, assembling custom protocols, or avoiding nonce-reuse vulnerablities.
-Sometime data needs to be remain readable to everyone, so encrypting it wastes CPU power or breaks functionality.
- Standalone Message Authentication Codes(MAC) prove who sent the data and that it wasn't altered, while keeping it in plaintext
- */
+        (void)printf("\nTampered : %s\n", tampered_message);
+
+        /* Receiver recomputes again. A changed message must fail here. */
+        status = hmac_sha256_verify(hmac_key,
+                                    tampered_message,
+                                    message_length,
+                                    sender_tag);
+
+        if (status != HMAC_OK)
+        {
+            (void)printf("Tamper check: SUCCESS\n");
+            (void)printf("Modified message was rejected.\n");
+            status = HMAC_OK;
+        }
+        else
+        {
+            (void)printf("Tamper check: FAILED\n");
+            (void)printf("Modified message was accepted.\n");
+            status = HMAC_ERROR;
+        }
+    }
+
+    return (status == HMAC_OK) ? 0 : 1;
+}

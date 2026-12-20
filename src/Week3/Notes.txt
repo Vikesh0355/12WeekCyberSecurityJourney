@@ -11,31 +11,38 @@ A plain hash is not enough: anyone can hash a modified message.
 HMAC mixes a secret key into the hash, so only key holders can
 create a valid tag.
 
+This Week 3 study path uses HMAC-SHA256 only.
+
 Topics
 ------
 - Integrity and authentication
 - HMAC-SHA256
-- HMAC-SHA384
 - GMAC
 - CMAC
 - Difference between a hash and an HMAC
 - Why encryption alone is not enough
+- File tag store and verify
 
 Hands-on files
 --------------
-01_HMAC_SHA256.c    Generate HMAC-SHA256, then verify it
-02_GMAC.c           Generate a GMAC tag over readable data, verify it,
-                    then change one byte and show verification fails
-03_CMAC.c           Generate an AES-CMAC tag over readable data, verify it,
-                    then change one byte and show verification fails
+01_HMAC_SHA256.c         Generate HMAC-SHA256, receiver recomputes the tag,
+                         then change one byte and show verification fails
+02_GMAC.c                Generate a GMAC tag over readable data, verify it,
+                         then change one byte and show verification fails
+03_CMAC.c                Generate an AES-CMAC tag over readable data, verify it,
+                         then change one byte and show verification fails
+04_HMAC_SHA256_file.c    Store an HMAC tag over a file, verify the file,
+                         then change one byte and show verification fails
 
 Recap page
 ----------
 Week3_Message_Authentication_Notes.html
 
-HMAC-SHA256 currently calculates a tag, copies it as the "received"
-tag, and compares the two values. That shows generation and the
-success path of verification.
+HMAC-SHA256
+-----------
+The sender computes a 32-byte tag over the message.
+The receiver recomputes the tag with the same key and compares the two tags.
+If the message was changed, the tags do not match.
 
 GMAC is AES-GCM authentication without encryption. The message stays
 readable. Only the tag proves that the message was not changed.
@@ -43,6 +50,15 @@ GMAC needs a unique IV for every tag under the same key.
 
 CMAC is AES used as a MAC. It also authenticates without encrypting.
 CMAC does not take an IV. The tag depends on the key and the message.
+
+File HMAC
+---------
+The file demo writes week3_hmac_plain.dat, stores the 32-byte tag in
+week3_hmac_tag.dat, then recomputes the tag and compares it with the
+stored tag. After one file byte is flipped, the tags no longer match.
+
+This is the Week 3 check a bootloader or OTA update uses:
+recompute the tag over the image and compare it with the stored value.
 
 Build
 -----
@@ -52,7 +68,14 @@ make clean
 ./01_HMAC_SHA256
 ./02_GMAC
 ./03_CMAC
+./04_HMAC_SHA256_file
 
+wolfSSL APIs
+------------
+HMAC-SHA256: wc_HmacSetKey(), wc_HmacUpdate(), wc_HmacFinal(), wc_HmacFree()
+GMAC:        wc_AesInit(), wc_GmacSetKey(), wc_GmacUpdate(), wc_GmacVerify(),
+             wc_AesFree()
+CMAC:        wc_InitCmac(), wc_CmacUpdate(), wc_CmacFinal(), wc_AesCmacVerify()
 
 Why HMAC still matters if AES-GCM exists
 ----------------------------------------
@@ -61,10 +84,11 @@ HMAC, GMAC, and CMAC are still needed when data must stay readable,
 when a protocol authenticates without encrypting, or when a custom
 construction is required.
 
-Still open for Week 3
----------------------
-- HMAC-SHA384 example
-- Tamper test on HMAC-SHA256: change the message or tag and show
-  verification fails
-- Constant-time comparison instead of memcmp
-- Notes that hash vs HMAC and encryption vs authentication
+Key reminders
+-------------
+- A hash detects change. HMAC also proves the sender knows the secret key.
+- Encryption hides data. A MAC proves the data was not changed.
+- The receiver must recompute the tag. Copying the sender tag is not verification.
+- HMAC-SHA256 produces a 32-byte tag.
+- For a secure bootloader or OTA image, accept the image only when the
+  recomputed tag matches the stored tag.

@@ -91,7 +91,7 @@ footer {
 
 <header>
   <h1>Week 3 — Message Authentication</h1>
-  <p>Recap of HMAC-SHA256, GMAC, CMAC, and the Week 3 C programs</p>
+  <p>Recap of HMAC-SHA256, GMAC, CMAC, file HMAC, and the Week 3 C programs</p>
 </header>
 
 <main>
@@ -203,11 +203,13 @@ The receiver recomputes the tag with the same key and compares it.
 <p>wolfSSL APIs:</p>
 <pre>wc_HmacSetKey()
 wc_HmacUpdate()
-wc_HmacFinal()</pre>
+wc_HmacFinal()
+wc_HmacFree()</pre>
 <div class="note">
-  The Week 3 HMAC demo currently copies the calculated tag as the
-  "received" tag and compares with <code>memcmp()</code>. That shows
-  generation and the success path. A tamper test is still open.
+  The HMAC demo computes the sender tag, then the receiver recomputes
+  the tag with the same key. The tags are compared with
+  <code>memcmp()</code>. After one message byte is changed, verification
+  must fail.
 </div>
 
 <h3>GMAC</h3>
@@ -289,6 +291,13 @@ wc_AesCmacVerify()</pre>
 <td>No</td>
 <td><code>03_CMAC.c</code></td>
 </tr>
+<tr>
+<td>HMAC-SHA256 file</td>
+<td>SHA-256 + secret key over a file</td>
+<td>No</td>
+<td>No</td>
+<td><code>04_HMAC_SHA256_file.c</code></td>
+</tr>
 </table>
 </section>
 
@@ -300,9 +309,10 @@ wc_AesCmacVerify()</pre>
 <ol>
 <li>Load a 32-byte key with <code>wc_HmacSetKey()</code> and hash type <code>WC_SHA256</code>.</li>
 <li>Feed <code>Hello HMAC-SHA256</code> with <code>wc_HmacUpdate()</code>.</li>
-<li>Write the 32-byte tag with <code>wc_HmacFinal()</code>.</li>
-<li>Copy that tag as the received tag, then compare.</li>
-<li>Print <code>HMAC Validation: SUCCESS</code> when the two tags match.</li>
+<li>Write the 32-byte sender tag with <code>wc_HmacFinal()</code>.</li>
+<li>The receiver recomputes the tag with the same key and compares it with the sender tag.</li>
+<li>Flip one message byte and verify again. The modified message must fail.</li>
+<li>Release the HMAC context with <code>wc_HmacFree()</code>.</li>
 </ol>
 
 <h3><code>02_GMAC.c</code></h3>
@@ -324,6 +334,19 @@ wc_AesCmacVerify()</pre>
 <li>Flip one message byte and verify again. The modified message must fail.</li>
 </ol>
 
+<h3><code>04_HMAC_SHA256_file.c</code></h3>
+<ol>
+<li>Write the sample file <code>week3_hmac_plain.dat</code>.</li>
+<li>Read the file in chunks and compute HMAC-SHA256 over those chunks.</li>
+<li>Store the 32-byte tag in <code>week3_hmac_tag.dat</code>.</li>
+<li>Recompute the tag from the current file and compare it with the stored tag.</li>
+<li>Flip one file byte, recompute the tag, and show that verification fails.</li>
+</ol>
+<p>
+This is the file form of the boot / OTA check: accept the image only when
+the recomputed tag matches the stored tag.
+</p>
+
 <h3>What success and tamper output mean</h3>
 <table>
 <tr>
@@ -333,8 +356,8 @@ wc_AesCmacVerify()</pre>
 </tr>
 <tr>
 <td>HMAC-SHA256</td>
-<td>Calculated tag equals the copied received tag.</td>
-<td>Not implemented yet.</td>
+<td>Receiver recomputes the tag. The two tags match.</td>
+<td>Changed message is rejected.</td>
 </tr>
 <tr>
 <td>GMAC</td>
@@ -346,6 +369,11 @@ wc_AesCmacVerify()</pre>
 <td>Original message and tag verify.</td>
 <td>Changed message is rejected.</td>
 </tr>
+<tr>
+<td>HMAC-SHA256 file</td>
+<td>Recomputed file tag matches the stored tag.</td>
+<td>Changed file is rejected.</td>
+</tr>
 </table>
 
 <h3>Run</h3>
@@ -353,7 +381,8 @@ wc_AesCmacVerify()</pre>
 make
 ./01_HMAC_SHA256
 ./02_GMAC
-./03_CMAC</pre>
+./03_CMAC
+./04_HMAC_SHA256_file</pre>
 </section>
 
 <section id="revision" class="card">
@@ -370,6 +399,10 @@ make
 <tr>
 <td>Hash vs HMAC?</td>
 <td>A hash is public. HMAC needs a secret key, so it can authenticate.</td>
+</tr>
+<tr>
+<td>How does the receiver verify HMAC?</td>
+<td>Recompute the tag with the same key and compare it with the received tag.</td>
 </tr>
 <tr>
 <td>Does a MAC hide the message?</td>
@@ -392,16 +425,9 @@ make
 <div class="note">
   <strong>Study sequence:</strong>
   hash vs HMAC → HMAC generate/verify → GMAC tag + unique IV → CMAC tag with no IV →
-  why MACs still matter when AEAD exists.
+  file HMAC store/verify → why MACs still matter when AEAD exists.
   Week 4 then combines hiding and authentication.
 </div>
-
-<h3>Still open for Week 3</h3>
-<ul>
-<li>HMAC-SHA384 example</li>
-<li>HMAC tamper test</li>
-<li>Constant-time comparison instead of <code>memcmp()</code></li>
-</ul>
 </section>
 
 </main>
