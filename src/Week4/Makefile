@@ -2,7 +2,7 @@ CC = gcc
 
 WOLFSSL = /home/vikesh/12WeekCybersecurityprogramme/12WeekCyberSecurityJourney/thirdparty/wolfssl-5.9.2
 
-CFLAGS = -I$(WOLFSSL)
+CFLAGS = -I$(WOLFSSL) -std=c99 -Wall -Wextra -Wconversion -Wshadow
 
 LDFLAGS = -L$(WOLFSSL)/src/.libs \
           -Wl,-rpath,$(WOLFSSL)/src/.libs

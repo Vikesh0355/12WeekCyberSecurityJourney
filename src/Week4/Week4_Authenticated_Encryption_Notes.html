@@ -115,8 +115,10 @@ footer {
     <ol>
       <li><a href="#aead">Part 1 — What AEAD does</a></li>
       <li><a href="#algorithms">Part 2 — GCM, CCM, and ChaCha20-Poly1305</a></li>
-      <li><a href="#hands-on">Part 3 — Hands-on C work recap</a></li>
-      <li><a href="#revision">Part 4 — Quick revision</a></li>
+      <li><a href="#replay">Part 3 — Nonce reuse and replay</a></li>
+      <li><a href="#tls">Part 4 — Why TLS prefers AEAD</a></li>
+      <li><a href="#hands-on">Part 5 — Hands-on C work recap</a></li>
+      <li><a href="#revision">Part 6 — Quick revision</a></li>
     </ol>
   </div>
 </div>
@@ -156,6 +158,7 @@ Receiver:
 <li>AAD is authenticated without being encrypted.</li>
 <li>If the tag check fails, reject the message. Do not trust the decrypted bytes.</li>
 <li>Never reuse the same nonce with the same key.</li>
+<li>A replayed packet can still have a valid tag. AEAD detects modification, not freshness.</li>
 <li>Modern TLS prefers AEAD ciphers because they protect secrecy and detect modification in one step.</li>
 </ul>
 </section>
@@ -250,8 +253,96 @@ wc_ChaCha20Poly1305_Decrypt()</pre>
 </div>
 </section>
 
+<section id="replay" class="card">
+<h2>Part 3 — Nonce reuse and replay</h2>
+<p>
+These are two different problems. Both involve a nonce, but the failure
+mode is not the same.
+</p>
+
+<h3>Nonce reuse</h3>
+<p>
+A nonce is not secret. It must be unique for every encryption under the
+same key. If the sender uses the same key and the same nonce twice,
+keystream can repeat and authentication can break. That is a sender
+mistake: two different messages were protected with the same nonce.
+</p>
+<pre>Same key + same nonce + message A
+Same key + same nonce + message B
+  -> unsafe
+</pre>
+
+<h3>Replay attack</h3>
+<p>
+In a replay attack the attacker does not change the packet. The attacker
+captures a valid old packet and sends it again later. The tag still
+checks out, because the packet was authentic when it was created.
+</p>
+<pre>Time 1: valid packet arrives, tag is good, accept
+Time 2: same valid packet arrives again, tag is still good
+        AEAD alone cannot tell that this packet is old
+</pre>
+<p>
+AEAD proves the packet was not modified. It does not, by itself, prove
+that the packet is new. A protocol stops replay with extra freshness
+data, such as a sequence number, a timestamp, or a one-time nonce that
+the receiver remembers. If the same valid packet arrives twice, the
+receiver must reject the second copy even though the tag is valid.
+</p>
+<table>
+<tr>
+<th>Problem</th>
+<th>What happened</th>
+<th>Does the tag still look valid?</th>
+</tr>
+<tr>
+<td>Tamper</td>
+<td>Ciphertext, tag, nonce, or AAD was changed</td>
+<td>No. Decrypt/verify fails.</td>
+</tr>
+<tr>
+<td>Nonce reuse</td>
+<td>Sender used the same nonce twice with the same key</td>
+<td>Security of later packets can break.</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>A valid old packet was sent again</td>
+<td>Yes. Freshness must be checked separately.</td>
+</tr>
+</table>
+</section>
+
+<section id="tls" class="card">
+<h2>Part 4 — Why TLS prefers AEAD</h2>
+<p>
+Older TLS cipher suites often used separate steps: encrypt with AES-CBC,
+then authenticate with HMAC. That design is harder to use safely.
+Padding, MAC order, and error messages created well-known failure cases.
+The receiver also had to get two operations right: decrypt, then check
+the MAC.
+</p>
+<p>
+AEAD does both jobs in one operation. It hides the application data,
+creates a tag over the ciphertext, nonce, and any AAD, and decrypts only
+if the tag is valid. Modern TLS uses AEAD suites such as AES-GCM and
+ChaCha20-Poly1305 because one checked operation gives secrecy and
+modification detection together. If the tag fails, TLS rejects the
+record.
+</p>
+<pre>Older TLS:
+  AES-CBC encrypt  +  HMAC tag
+  two steps, easier to combine incorrectly
+
+Modern TLS:
+  AES-GCM or ChaCha20-Poly1305
+  one AEAD step: ciphertext + tag
+  reject the record if the tag fails
+</pre>
+</section>
+
 <section id="hands-on" class="card">
-<h2>Part 3 — Hands-on C work recap</h2>
+<h2>Part 5 — Hands-on C work recap</h2>
 <p>Build with <code>make</code> in <code>src/Week4</code>.</p>
 
 <h3><code>01_AES_GCM.c</code></h3>
@@ -260,7 +351,8 @@ wc_ChaCha20Poly1305_Decrypt()</pre>
 <li>Encrypt <code>Hello AES GCM!</code> with a 12-byte nonce and AAD <code>Device-ID: Qualcomm-001</code>.</li>
 <li><code>wc_AesGcmEncrypt()</code> writes ciphertext and a 16-byte tag.</li>
 <li>Create a second context, reload the key, and call <code>wc_AesGcmDecrypt()</code> with the same nonce, tag, and AAD.</li>
-<li>If authentication fails, the demo clears the output and stops. On success it prints the plaintext.</li>
+<li>If authentication fails, the demo clears the output. On success it prints the plaintext and compares it with the original message.</li>
+<li>Flip one ciphertext byte and decrypt again. The modified packet must fail.</li>
 </ol>
 
 <h3><code>02_AES_CCM.c</code></h3>
@@ -268,7 +360,8 @@ wc_ChaCha20Poly1305_Decrypt()</pre>
 <li>Initialize an AES context and load the key with <code>wc_AesCcmSetKey()</code>.</li>
 <li>Encrypt <code>Hello AES CCM!</code> with the same style of nonce and AAD.</li>
 <li><code>wc_AesCcmEncrypt()</code> writes ciphertext and a 16-byte tag.</li>
-<li><code>wc_AesCcmDecrypt()</code> decrypts and checks the tag. The demo prints success or failure from the return code.</li>
+<li><code>wc_AesCcmDecrypt()</code> checks the tag and decrypts only if the tag is valid. The demo prints the recovered text.</li>
+<li>Flip one ciphertext byte and decrypt again. The modified packet must fail.</li>
 </ol>
 
 <h3><code>03_ChaCha20_Poly1305.c</code></h3>
@@ -277,7 +370,32 @@ wc_ChaCha20Poly1305_Decrypt()</pre>
 <li><code>wc_ChaCha20Poly1305_Encrypt()</code> produces ciphertext and a 16-byte tag.</li>
 <li><code>wc_ChaCha20Poly1305_Decrypt()</code> checks the tag first. It decrypts only if the tag is valid.</li>
 <li>The demo compares the recovered plaintext with the original message.</li>
+<li>Flip one ciphertext byte and decrypt again. The modified packet must fail.</li>
 </ol>
+
+<h3>What success and tamper output mean</h3>
+<table>
+<tr>
+<th>Program</th>
+<th>Success path</th>
+<th>Tamper path</th>
+</tr>
+<tr>
+<td>AES-GCM</td>
+<td>Tag is valid and original plaintext is recovered.</td>
+<td>Changed ciphertext is rejected.</td>
+</tr>
+<tr>
+<td>AES-CCM</td>
+<td>Tag is valid and original plaintext is recovered.</td>
+<td>Changed ciphertext is rejected.</td>
+</tr>
+<tr>
+<td>ChaCha20-Poly1305</td>
+<td>Tag is valid and original plaintext is recovered.</td>
+<td>Changed ciphertext is rejected.</td>
+</tr>
+</table>
 
 <h3>Inputs each demo must keep together</h3>
 <table>
@@ -322,7 +440,7 @@ make
 </section>
 
 <section id="revision" class="card">
-<h2>Part 4 — Quick revision</h2>
+<h2>Part 6 — Quick revision</h2>
 <table>
 <tr>
 <th>Question</th>
@@ -353,27 +471,25 @@ make
 <td>Never reuse a nonce with the same key.</td>
 </tr>
 <tr>
+<td>What is a replay attack?</td>
+<td>A valid old packet is sent again. The tag can still be valid.</td>
+</tr>
+<tr>
 <td>What should the receiver do if the tag fails?</td>
 <td>Reject the message. Do not use the decrypted output.</td>
 </tr>
 <tr>
 <td>Why does TLS prefer AEAD?</td>
-<td>One operation hides the data and detects modification.</td>
+<td>One operation hides the data and detects modification. Older TLS used separate encrypt and MAC steps.</td>
 </tr>
 </table>
 
 <div class="note">
   <strong>Study sequence:</strong>
   why encryption alone is not enough → AEAD model → nonce, tag, AAD →
-  AES-GCM → AES-CCM → ChaCha20-Poly1305 → reject on tag failure.
+  AES-GCM → AES-CCM → ChaCha20-Poly1305 → reject on tag failure →
+  nonce reuse vs replay → why TLS prefers AEAD.
 </div>
-
-<h3>Still open for Week 4</h3>
-<ul>
-<li>Tamper tests that show decrypt/verify fails</li>
-<li>Short notes on replay attacks</li>
-<li>A written explanation of why modern TLS prefers AEAD ciphers</li>
-</ul>
 </section>
 
 </main>

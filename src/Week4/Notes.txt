@@ -19,13 +19,14 @@ Topics
 - Authentication tag
 - Nonce
 - AAD
-- Replay / nonce reuse
+- Nonce reuse
+- Replay attacks
 
 Hands-on files
 --------------
-01_AES_GCM.c              AES-GCM: ciphertext + tag + AAD
-02_AES_CCM.c              AES-CCM: CTR encryption + CBC-MAC
-03_ChaCha20_Poly1305.c    ChaCha20 encryption + Poly1305 tag
+01_AES_GCM.c              AES-GCM encrypt/decrypt, then reject a changed ciphertext
+02_AES_CCM.c              AES-CCM encrypt/decrypt, then reject a changed ciphertext
+03_ChaCha20_Poly1305.c    ChaCha20-Poly1305 encrypt/decrypt, then reject a changed ciphertext
 chacha20_explanation.html ChaCha20 vs ChaCha20-Poly1305 notes
 
 Recap page
@@ -53,16 +54,61 @@ Key reminders
 - CCM is common in constrained embedded and wireless systems.
 - Never reuse the same nonce with the same key
 - If the tag check fails, reject the message
+- Encrypt the message length only. Do not include the hidden C string NUL.
+
+Nonce reuse
+-----------
+A nonce is not secret. It must be unique for every encryption under
+the same key.
+
+If the same key and the same nonce are used twice:
+- stream-cipher keystream can repeat
+- authentication can also break, especially for GCM
+
+That is a sender mistake: two different messages were protected with
+the same nonce.
+
+Replay attack
+-------------
+A replay attack is different. The attacker does not change the packet.
+The attacker captures a valid old packet and sends it again later.
+
+The tag still checks out, because the packet was authentic when it
+was created. AEAD proves the packet was not modified. It does not,
+by itself, prove that the packet is new.
+
+A protocol stops replay with extra freshness data, for example:
+- a sequence number
+- a timestamp
+- a one-time nonce that the receiver remembers
+
+If the same valid packet arrives twice, the receiver must reject the
+second copy even though the tag is valid.
+
+Why modern TLS prefers AEAD
+---------------------------
+Older TLS cipher suites often used separate steps:
+1. encrypt with AES-CBC
+2. authenticate with HMAC
+
+That design is harder to use safely. Padding, MAC order, and error
+messages created well-known failure cases. The receiver also had to
+get two operations right: decrypt, then check the MAC.
+
+AEAD does both jobs in one operation:
+- hide the application data
+- create a tag over ciphertext, nonce, and any AAD
+- decrypt only if the tag is valid
+
+Modern TLS uses AEAD suites such as AES-GCM and ChaCha20-Poly1305
+because one checked operation gives secrecy and modification detection
+together. If the tag fails, TLS rejects the record.
 
 wolfSSL APIs
 ------------
-AES-GCM: wc_AesGcmSetKey(), wc_AesGcmEncrypt(), wc_AesGcmDecrypt()
-AES-CCM: wc_AesCcmSetKey(), wc_AesCcmEncrypt(), wc_AesCcmDecrypt()
+AES-GCM: wc_AesInit(), wc_AesGcmSetKey(), wc_AesGcmEncrypt(),
+         wc_AesGcmDecrypt(), wc_AesFree()
+AES-CCM: wc_AesInit(), wc_AesCcmSetKey(), wc_AesCcmEncrypt(),
+         wc_AesCcmDecrypt(), wc_AesFree()
 ChaCha20-Poly1305: wc_ChaCha20Poly1305_Encrypt(),
                    wc_ChaCha20Poly1305_Decrypt()
-
-Still open for Week 4
----------------------
-- Tamper tests that show decrypt/verify fails
-- Short notes on replay attacks
-- Why modern TLS prefers AEAD ciphers
