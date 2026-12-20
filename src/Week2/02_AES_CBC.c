@@ -1,158 +1,190 @@
+/***************************************************************************************************
+ * @file    02_AES_CBC.c
+ * @brief   Week 2 study example: AES-128 CBC encrypt and decrypt one block.
+ *
+ * CBC XORs each plaintext block with the previous ciphertext block.
+ * The first block is XORed with the IV. wolfSSL CBC does not add PKCS#7
+ * padding, so this in-memory demo uses one exact 16-byte block.
+ * File encryption with padding is shown in 05_AES_CBC_file.c.
+ *
+ * Main wolfCrypt AES APIs used in this file:
+ *
+ *   wc_AesInit(aes, heap, devId)
+ *     Initialize the AES context.
+ *     Return 0 on success.
+ *
+ *   wc_AesSetKey(aes, key, len, iv, dir)
+ *     Load the AES key and CBC IV.
+ *     dir is AES_ENCRYPTION or AES_DECRYPTION.
+ *     Return 0 on success.
+ *
+ *   wc_AesCbcEncrypt(aes, out, in, sz)
+ *     Encrypt sz bytes. sz must be a multiple of 16.
+ *     Return 0 on success.
+ *
+ *   wc_AesCbcDecrypt(aes, out, in, sz)
+ *     Decrypt sz bytes. sz must be a multiple of 16.
+ *     Return 0 on success.
+ *
+ *   wc_AesFree(aes)
+ *     Release the AES context.
+ *
+ * Coding notes (MISRA C):
+ * - Named constants instead of magic numbers
+ * - Fixed-width integer types
+ * - All API return values checked
+ * - Pointer parameters that are not modified are const
+ * - One exit point per function
+ * - Braces on every if / for / while
+ **************************************************************************************************/
+
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 #include <wolfssl/options.h>
 #include <wolfssl/wolfcrypt/aes.h>
+#include <wolfssl/wolfcrypt/types.h>
 
-#define AES_KEY_SIZE 16
+#define CRYPT_OK                 ((int32_t)0)
+#define CRYPT_ERROR              ((int32_t)1)
+#define AES_KEY_SIZE_BYTES       ((uint32_t)16U)
+#define AES_BLOCK_SIZE_BYTES     ((uint32_t)16U)
 
+static void print_hex(const char *label, const uint8_t *data, uint32_t length);
 
-static void print_hex(const char *label,
-                      const unsigned char *data,
-                      size_t len)
+/***************************************************************************************************
+ * @brief Print a byte buffer as hexadecimal.
+ **************************************************************************************************/
+static void print_hex(const char *label, const uint8_t *data, uint32_t length)
 {
-    size_t i;
+    uint32_t index = 0U;
 
-    printf("%s", label);
+    if ((label != NULL) && (data != NULL))
+    {
+        (void)printf("%s", label);
 
-    for (i = 0; i < len; i++) {
-        printf("%02X ", data[i]);
+        for (index = 0U; index < length; index++)
+        {
+            (void)printf("%02X ", data[index]);
+        }
+
+        (void)printf("\n");
     }
-
-    printf("\n");
 }
 
+/***************************************************************************************************
+ * @brief Encrypt and decrypt one AES-128 CBC block.
+ **************************************************************************************************/
 int main(void)
 {
-    int ret;
-
-    unsigned char key[AES_KEY_SIZE] = {
-        0x00, 0x01, 0x02, 0x03,
-        0x04, 0x05, 0x06, 0x07,
-        0x08, 0x09, 0x0A, 0x0B,
-        0x0C, 0x0D, 0x0E, 0x0F
-    };
-
-    /*
-     * CBC IV is 16 bytes for AES.
-     */
-    unsigned char iv[AES_BLOCK_SIZE] = {
-        0x10, 0x11, 0x12, 0x13,
-        0x14, 0x15, 0x16, 0x17,
-        0x18, 0x19, 0x1A, 0x1B,
-        0x1C, 0x1D, 0x1E, 0x1F
-    };
-
-    /*
-     * Exactly 16 bytes.
-     *
-     * wolfSSL CBC does not automatically perform
-     * PKCS#7 padding.
-     */
-    unsigned char plaintext[AES_BLOCK_SIZE] =
-        "Hello AES CBC!!";
-
-    unsigned char ciphertext[AES_BLOCK_SIZE];
-    unsigned char decrypted[AES_BLOCK_SIZE];
-
+    int32_t status = CRYPT_ERROR;
+    int wolf_status = 0;
+    int encrypt_ready = 0;
+    int decrypt_ready = 0;
     Aes encrypt_ctx;
     Aes decrypt_ctx;
 
-    printf("===== AES-128 CBC =====\n\n");
+    static const uint8_t aes_key[AES_KEY_SIZE_BYTES] =
+    {
+        0x00U, 0x01U, 0x02U, 0x03U,
+        0x04U, 0x05U, 0x06U, 0x07U,
+        0x08U, 0x09U, 0x0AU, 0x0BU,
+        0x0CU, 0x0DU, 0x0EU, 0x0FU
+    };
 
-    printf("Plaintext  : %s\n", plaintext);
+    static const uint8_t aes_iv[AES_BLOCK_SIZE_BYTES] =
+    {
+        0x10U, 0x11U, 0x12U, 0x13U,
+        0x14U, 0x15U, 0x16U, 0x17U,
+        0x18U, 0x19U, 0x1AU, 0x1BU,
+        0x1CU, 0x1DU, 0x1EU, 0x1FU
+    };
 
-    /*
-     * Encryption context.
-     */
-    ret = wc_AesInit(&encrypt_ctx, NULL, INVALID_DEVID);
+    static const uint8_t plaintext[AES_BLOCK_SIZE_BYTES] = "Hello AES CBC!!";
+    uint8_t ciphertext[AES_BLOCK_SIZE_BYTES];
+    uint8_t decrypted[AES_BLOCK_SIZE_BYTES];
 
-    if (ret != 0) {
-        printf("wc_AesInit(encrypt) failed: %d\n", ret);
-        return 1;
+    (void)memset(&encrypt_ctx, 0, sizeof(encrypt_ctx));
+    (void)memset(&decrypt_ctx, 0, sizeof(decrypt_ctx));
+    (void)memset(ciphertext, 0, sizeof(ciphertext));
+    (void)memset(decrypted, 0, sizeof(decrypted));
+
+    (void)printf("===== AES-128 CBC =====\n\n");
+    (void)printf("Plaintext  : %s\n", plaintext);
+
+    /* Initialize the AES encryption context. */
+    wolf_status = wc_AesInit(&encrypt_ctx, NULL, INVALID_DEVID);
+
+    if (wolf_status == 0)
+    {
+        encrypt_ready = 1;
+
+        /* Load the AES-128 key and CBC IV for encryption. */
+        wolf_status = wc_AesSetKey(&encrypt_ctx,
+                                   aes_key,
+                                   AES_KEY_SIZE_BYTES,
+                                   aes_iv,
+                                   AES_ENCRYPTION);
     }
 
-    ret = wc_AesSetKey(
-        &encrypt_ctx,
-        key,
-        AES_KEY_SIZE,
-        iv,
-        AES_ENCRYPTION
-    );
-
-    if (ret != 0) {
-        printf("wc_AesSetKey(encrypt) failed: %d\n", ret);
-        wc_AesFree(&encrypt_ctx);
-        return 1;
+    if (wolf_status == 0)
+    {
+        /* Encrypt one 16-byte block with AES-CBC. */
+        wolf_status = wc_AesCbcEncrypt(&encrypt_ctx,
+                                       ciphertext,
+                                       plaintext,
+                                       AES_BLOCK_SIZE_BYTES);
     }
 
-    /*
-     * Encrypt.
-     */
-    ret = wc_AesCbcEncrypt(
-        &encrypt_ctx,
-        ciphertext,
-        plaintext,
-        AES_BLOCK_SIZE
-    );
+    if (wolf_status == 0)
+    {
+        print_hex("Ciphertext: ", ciphertext, AES_BLOCK_SIZE_BYTES);
 
-    if (ret != 0) {
-        printf("CBC encryption failed: %d\n", ret);
-        wc_AesFree(&encrypt_ctx);
-        return 1;
+        /* Initialize a separate AES context for decryption. */
+        wolf_status = wc_AesInit(&decrypt_ctx, NULL, INVALID_DEVID);
     }
 
-    print_hex("Ciphertext: ", ciphertext, AES_BLOCK_SIZE);
+    if (wolf_status == 0)
+    {
+        decrypt_ready = 1;
 
-    /*
-     * Decryption context.
-     */
-    ret = wc_AesInit(&decrypt_ctx, NULL, INVALID_DEVID);
-
-    if (ret != 0) {
-        printf("wc_AesInit(decrypt) failed: %d\n", ret);
-        wc_AesFree(&encrypt_ctx);
-        return 1;
+        /* Load the same key and IV for decryption. */
+        wolf_status = wc_AesSetKey(&decrypt_ctx,
+                                   aes_key,
+                                   AES_KEY_SIZE_BYTES,
+                                   aes_iv,
+                                   AES_DECRYPTION);
     }
 
-    ret = wc_AesSetKey(
-        &decrypt_ctx,
-        key,
-        AES_KEY_SIZE,
-        iv,
-        AES_DECRYPTION
-    );
+    if (wolf_status == 0)
+    {
+        /* Decrypt the 16-byte ciphertext block. */
+        wolf_status = wc_AesCbcDecrypt(&decrypt_ctx,
+                                       decrypted,
+                                       ciphertext,
+                                       AES_BLOCK_SIZE_BYTES);
+    }
 
-    if (ret != 0) {
-        printf("wc_AesSetKey(decrypt) failed: %d\n", ret);
-        wc_AesFree(&encrypt_ctx);
+    if (wolf_status == 0)
+    {
+        (void)printf("Decrypted  : %s\n", decrypted);
+        status = CRYPT_OK;
+    }
+    else
+    {
+        (void)printf("AES-CBC failed: %d\n", wolf_status);
+    }
+
+    if (decrypt_ready != 0)
+    {
         wc_AesFree(&decrypt_ctx);
-        return 1;
     }
 
-    /*
-     * Decrypt.
-     */
-    ret = wc_AesCbcDecrypt(
-        &decrypt_ctx,
-        decrypted,
-        ciphertext,
-        AES_BLOCK_SIZE
-    );
-
-    if (ret != 0) {
-        printf("CBC decryption failed: %d\n", ret);
+    if (encrypt_ready != 0)
+    {
         wc_AesFree(&encrypt_ctx);
-        wc_AesFree(&decrypt_ctx);
-        return 1;
     }
 
-    printf("Decrypted  : %s\n", decrypted);
-
-    wc_AesFree(&encrypt_ctx);
-    wc_AesFree(&decrypt_ctx);
-
-    return 0;
-} 
-
-
+    return (status == CRYPT_OK) ? 0 : 1;
+}

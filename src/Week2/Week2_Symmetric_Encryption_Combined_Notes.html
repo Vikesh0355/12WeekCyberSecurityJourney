@@ -106,7 +106,7 @@ footer {
   <div class="tag">wolfSSL</div>
 
   <div class="note">
-    <strong>Purpose:</strong> Recap Week 2 confidentiality work: AES modes, ChaCha20, and the four C programs.
+    <strong>Purpose:</strong> Recap Week 2 confidentiality work: AES modes, ChaCha20, file encryption, and the C programs.
     Use this page when you want a fast review of what each demo does.
   </div>
 
@@ -114,9 +114,10 @@ footer {
     <strong>Contents</strong>
     <ol>
       <li><a href="#source1">Part 1 — Why encryption alone is not enough</a></li>
-      <li><a href="#source2">Part 2 — Symmetric Encryption & AES</a></li>
-      <li><a href="#comparison">Part 3 — Combined Quick Revision</a></li>
-      <li><a href="#hands-on">Part 4 — Hands-on C work recap</a></li>
+      <li><a href="#outcomes">Part 2 — Hashing vs encryption, and key sharing</a></li>
+      <li><a href="#source2">Part 3 — Symmetric Encryption & AES</a></li>
+      <li><a href="#comparison">Part 4 — Combined Quick Revision</a></li>
+      <li><a href="#hands-on">Part 5 — Hands-on C work recap</a></li>
     </ol>
   </div>
 </div>
@@ -153,409 +154,126 @@ Ciphertext  --------------->  Modify  --------------->  Modified ciphertext
 </ul>
 </section>
 
+<section id="outcomes" class="card">
+<h2>Part 2 — Hashing vs encryption, and key sharing</h2>
+
+<h3>Hashing vs encryption</h3>
+<table>
+<tr><th>Question</th><th>Week 1 hash</th><th>Week 2 encryption</th></tr>
+<tr><td>What does it do?</td><td>Makes a fixed-length digest</td><td>Hides plaintext as ciphertext</td></tr>
+<tr><td>Can it be reversed?</td><td>No</td><td>Yes, with the same key</td></tr>
+<tr><td>Needs a secret key?</td><td>No</td><td>Yes</td></tr>
+<tr><td>Main use</td><td>Detect change</td><td>Confidentiality</td></tr>
+</table>
+<pre>Hash:        hello -> SHA-256 -> digest
+Encryption:  plaintext + key -> ciphertext
+             ciphertext + same key -> plaintext</pre>
+
+<h3>Why sharing the secret key is the hard part</h3>
+<p>
+AES and ChaCha20 use one secret key on both sides. The sender encrypts
+with that key. The receiver decrypts with the same key.
+</p>
+<ul>
+<li>If the key is sent in plaintext, an attacker can read it and decrypt later messages.</li>
+<li>If the key is never sent, the receiver cannot decrypt.</li>
+<li>Every new partner needs a shared secret, which does not scale well.</li>
+</ul>
+<div class="note">
+  Later weeks introduce public-key cryptography. A public key can be shared
+  openly. The matching private key stays secret.
+</div>
+
+<h3>Secure boot / OTA note</h3>
+<p>
+A bootloader usually recomputes a tag or verifies a signature over the image
+and compares it with the stored value. That authentication check is the boot
+decision. Week 2 encryption hides data. It does not replace the tag check.
+</p>
+</section>
+
 <section id="source2" class="card">
-<h2>Part 2 — Symmetric Encryption & AES</h2>
+<h2>Part 3 — Symmetric Encryption & AES</h2>
 
-<pre>I can absolutely help compile everything into a single, well-structured AES study document.
-
-At the moment, I can&#x27;t directly create a Canvas/text document in this chat, so here&#x27;s a consolidated document you can save as **`AES_Notes.md`** or **`AES_Notes.txt`**.
-
-# AES (Advanced Encryption Standard) – Complete Notes with wolfSSL
-
-## 1. What is AES?
-
-AES (Advanced Encryption Standard) is a **symmetric-key encryption algorithm**, which means the **same secret key** is used for both encryption and decryption.
-
-Unlike SHA-256, which produces a fixed-length hash and cannot be reversed, AES is **reversible**.
-
-Example:
-
-```text
-Plaintext
+<h3>What is AES?</h3>
+<p>
+AES is a symmetric-key block cipher. The same secret key encrypts and decrypts.
+Unlike SHA-256, AES is reversible when the key is known.
+</p>
+<pre>Plaintext
     |
-    | AES Encryption + Secret Key
-    V
+    | AES encryption + secret key
+    v
 Ciphertext
     |
-    | AES Decryption + Same Secret Key
-    V
-Plaintext
-```
-
----
-
-## 2. AES Characteristics
-
-* Symmetric encryption algorithm
-* Fixed block size: **128 bits (16 bytes)**
-* Key sizes:
-
-  * AES-128 → 16-byte key
-  * AES-192 → 24-byte key
-  * AES-256 → 32-byte key
-
-Example:
-
-```
-Plaintext:
-Hello World
-
-Key:
-1234567890abcdef
-
-↓
-
-Ciphertext:
-9A B3 5D ...
-```
-
----
-
-# 3. Why Do We Need AES Modes?
-
-AES encrypts **only one block (16 bytes)** at a time.
-
-Suppose we have:
-
-```
-This is a secret message for Alice.
-```
-
-AES first divides it into blocks.
-
-```
-Block1
-Block2
-Block3
-...
-```
-
-The **mode of operation** determines how these blocks are encrypted.
-
----
-
-# 4. AES Modes of Operation
-
-## 4.1 ECB (Electronic Codebook)
-
-### Working
-
-Each block is encrypted independently.
-
-```
-Block1 ---&gt; AES ---&gt; Cipher1
-
-Block2 ---&gt; AES ---&gt; Cipher2
-
-Block3 ---&gt; AES ---&gt; Cipher3
-```
-
-### Problem
-
-If plaintext blocks are identical,
-
-```
-AAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAA
-```
-
-then
-
-```
-Cipher1 == Cipher2 == Cipher3
-```
-
-Patterns remain visible.
-
-### Advantages
-
-* Simple
-* Fast
-* Parallel encryption
-
-### Disadvantages
-
-* Not secure for general-purpose encryption
-
-### wolfSSL APIs
-
-```c
-wc_AesEcbEncrypt()
-wc_AesEcbDecrypt()
-```
-
----
-
-# 4.2 CBC (Cipher Block Chaining)
-
-CBC removes the pattern problem.
-
-### Working
-
-```
-            IV
-             |
-             V
-Plain1 --&gt; XOR --&gt; AES --&gt; Cipher1
-                      |
-                      |
-Plain2 --&gt; XOR &lt;------+
-             |
-             V
-            AES
-             |
-             V
-          Cipher2
-```
-
-Each plaintext block is XORed with the previous ciphertext block.
-
-For the first block, an IV is used.
-
-### IV
-
-Initialization Vector
-
-* 16 bytes
-* Random
-* Unique per encryption
-* Not secret
-
-### Advantages
-
-* More secure than ECB
-
-### Disadvantages
-
-* Needs padding
-* No authentication
-* Encryption cannot be parallelized
-
-### wolfSSL APIs
-
-```c
-wc_AesCbcEncrypt()
-wc_AesCbcDecrypt()
-```
-
----
-
-# 4.3 CTR (Counter Mode)
-
-CTR converts AES into a stream cipher.
-
-Instead of encrypting plaintext, AES encrypts a counter.
-
-```
-Counter1 ---&gt; AES ---&gt; KeyStream1
-                      |
-                      |
-Plain1 ---- XOR ------+
-                      |
-                  Cipher1
-
-Counter2 ---&gt; AES ---&gt; KeyStream2
-                      |
-                      |
-Plain2 ---- XOR ------+
-                      |
-                  Cipher2
-```
-
-### Advantages
-
-* Fast
-* Parallelizable
-* No padding
-* Suitable for streaming
-
-### Disadvantage
-
-Never reuse the same **key + nonce/counter** combination.
-
-### wolfSSL API
-
-```c
-wc_AesCtrEncrypt()
-```
-
-The same function is used for encryption and decryption.
-
----
-
-# 4.4 ChaCha20 stream cipher
-
-ChaCha20 is not AES. It is a stream cipher that generates a keystream
-and XORs it with the plaintext.
-
-```
-Key + Nonce + Counter
-        |
-     ChaCha20
-        |
-    Keystream
-        |
-Plaintext XOR Keystream = Ciphertext
-```
-
-- Key: 256 bits / 32 bytes
-- Nonce: 96 bits / 12 bytes
-- No padding, any message length
-- Same process is used to encrypt and decrypt
-- Never reuse the same key + nonce pair
-
-### wolfSSL APIs
-
-```c
-wc_Chacha_SetKey()
+    | AES decryption + same secret key
+    v
+Plaintext</pre>
+
+<h3>AES characteristics</h3>
+<ul>
+<li>Symmetric encryption algorithm</li>
+<li>Fixed block size: 128 bits / 16 bytes</li>
+<li>AES-128 uses a 16-byte key</li>
+<li>AES-192 uses a 24-byte key</li>
+<li>AES-256 uses a 32-byte key</li>
+</ul>
+
+<h3>Why modes are needed</h3>
+<p>
+AES encrypts one 16-byte block at a time. A mode of operation defines how
+those blocks are processed for a longer message.
+</p>
+
+<h3>ECB</h3>
+<p>Each block is encrypted independently. Identical plaintext blocks produce identical ciphertext, so patterns remain visible.</p>
+<pre>wc_AesEcbEncrypt()
+wc_AesEcbDecrypt()</pre>
+
+<h3>CBC</h3>
+<p>
+Each plaintext block is XORed with the previous ciphertext block. The first
+block uses a 16-byte IV. CBC needs padding when the message is not a multiple
+of 16 bytes. wolfSSL CBC does not add PKCS#7 padding by itself.
+</p>
+<pre>wc_AesCbcEncrypt()
+wc_AesCbcDecrypt()</pre>
+
+<h3>CTR</h3>
+<p>
+AES encrypts a counter, then the keystream is XORed with plaintext. CTR needs
+no padding. The same <code>wc_AesCtrEncrypt()</code> call encrypts and decrypts.
+Never reuse the same key and counter.
+</p>
+
+<h3>ChaCha20</h3>
+<p>
+ChaCha20 is a stream cipher, not AES. It uses a 32-byte key and a 12-byte nonce.
+The same process encrypts and decrypts after the key and nonce are set again.
+</p>
+<pre>wc_Chacha_SetKey()
 wc_Chacha_SetIV()
-wc_Chacha_Process()
-```
+wc_Chacha_Process()</pre>
 
-GCM and CCM are AEAD modes. They are covered in Week 4, together with
-ChaCha20-Poly1305.
+<h3>Mode comparison</h3>
+<table>
+<tr><th>Mode</th><th>Encryption</th><th>Authentication</th><th>IV/Nonce</th><th>Padding</th><th>Typical use</th></tr>
+<tr><td>ECB</td><td>Yes</td><td>No</td><td>No</td><td>Yes</td><td>Learning only</td></tr>
+<tr><td>CBC</td><td>Yes</td><td>No</td><td>Yes</td><td>Yes</td><td>Legacy systems</td></tr>
+<tr><td>CTR</td><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td>Streaming</td></tr>
+<tr><td>ChaCha20</td><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td>Stream cipher</td></tr>
+</table>
 
----
-
-# 5. Comparison of Modes
-
-| Mode | Encryption | Authentication | IV/Nonce | Padding | Typical Use         |
-| ---- | ---------- | -------------- | -------- | ------- | ------------------- |
-| ECB  | Yes        | No             | No       | Yes     | Rarely used         |
-| CBC  | Yes        | No             | Yes      | Yes     | Legacy systems      |
-| CTR  | Yes        | No             | Yes      | No      | Streaming           |
-| ChaCha20 | Yes    | No             | Yes      | No      | Stream cipher       |
-
----
-
-# 6. Keys, IVs, and Authentication Tags
-
-## AES Key
-
-The key is **secret**.
-
-Common sizes:
-
-```
-AES-128 → 16 bytes
-
-AES-192 → 24 bytes
-
-AES-256 → 32 bytes
-```
-
-Example:
-
-```c
-byte key[16];
-```
-
----
-
-## IV / Nonce
-
-The IV (or nonce) is **not secret**.
-
-Its purpose is to ensure that encrypting the same plaintext twice produces different ciphertext.
-
-Requirements:
-
-* Unique
-* Random (CBC)
-* Never reused with the same key
-
-Example:
-
-```c
-byte iv[16];
-```
-
----
-
-## Authentication Tag
-
-Authenticated modes that create a tag are covered in Week 4.
-
----
-
-# 7. wolfSSL AES APIs
-
-## ECB
-
-```c
-wc_AesSetKey()
-
-wc_AesEcbEncrypt()
-
-wc_AesEcbDecrypt()
-```
-
----
-
-## CBC
-
-```c
-wc_AesSetKey()
-
-wc_AesCbcEncrypt()
-
-wc_AesCbcDecrypt()
-```
-
----
-
-## CTR
-
-```c
-wc_AesSetKey()
-
-wc_AesCtrEncrypt()
-```
-
----
-
-## ChaCha20
-
-```c
-wc_Chacha_SetKey()
-
-wc_Chacha_SetIV()
-
-wc_Chacha_Process()
-```
-
----
-
-# 8. Which Mode Should You Use?
-
-| Scenario             | Recommended Mode |
-| -------------------- | ---------------- |
-| Learning AES         | CBC              |
-| Streaming data       | CTR or ChaCha20  |
-| Legacy compatibility | CBC              |
-| AEAD / modern TLS    | See Week 4       |
-
----
-
-# 9. Summary
-
-* AES is a **symmetric block cipher**.
-* It always encrypts **16-byte blocks**.
-* AES supports **128-, 192-, and 256-bit keys**.
-* Modes define how multiple blocks are encrypted.
-* **ECB** is simple but insecure for most uses.
-* **CBC** chains blocks using an IV but does not provide integrity.
-* **CTR** turns AES into a stream cipher and requires a unique counter/nonce.
-* Encryption alone does not authenticate the data. AEAD modes are covered in Week 4.
-* In wolfSSL, initialize the appropriate AES context, set the key, and then call the mode-specific encrypt/decrypt APIs.
-
-This should serve as a solid reference for both AES concepts and their corresponding wolfSSL APIs.
-</pre>
+<h3>Keys and IVs</h3>
+<ul>
+<li>The AES or ChaCha20 key is secret.</li>
+<li>The IV or nonce is not secret, but it must be unique for each encryption under the same key.</li>
+<li>Authentication tags are covered in Week 4.</li>
+</ul>
 </section>
 
 <section id="comparison" class="card">
-<h2>Part 3 — Combined Quick Revision</h2>
+<h2>Part 4 — Combined Quick Revision</h2>
 
 <h3>AES Fundamentals</h3>
 <ul>
@@ -623,19 +341,22 @@ This should serve as a solid reference for both AES concepts and their correspon
 <li><strong>What is the major nonce rule for CTR?</strong> Avoid nonce/counter reuse with the same key.</li>
 <li><strong>Is ChaCha20 a block cipher?</strong> No. It is a stream cipher that XORs plaintext with a keystream.</li>
 <li><strong>Which wolfSSL API encrypts and decrypts ChaCha20?</strong> <code>wc_Chacha_Process()</code> after the key and IV are set again.</li>
+<li><strong>How is hashing different from encryption?</strong> A hash is one-way. Encryption is reversible with the key.</li>
+<li><strong>Why is key sharing hard?</strong> Both sides need the same secret key, and sending that key safely is difficult.</li>
+<li><strong>Why does CBC need padding?</strong> wolfSSL CBC encrypts only multiples of 16 bytes.</li>
 </ol>
 
 <div class="note">
   <strong>Study sequence:</strong>
-  AES basics → block size/key size → modes → ECB → CBC → CTR → ChaCha20.
+  AES basics → block size/key size → modes → ECB → CBC → CTR → ChaCha20 → file encryption.
   AEAD, GCM, CCM, and authentication tags continue in Week 4.
 </div>
 </section>
 
 <section id="hands-on" class="card">
-<h2>Part 4 — Hands-on C work recap</h2>
+<h2>Part 5 — Hands-on C work recap</h2>
 <p>
-These four programs hide data with a shared secret key. They do not
+These programs hide data with a shared secret key. They do not
 create an authentication tag. Build them with <code>make</code> in
 <code>src/Week2</code>.
 </p>
@@ -666,6 +387,16 @@ create an authentication tag. Build them with <code>make</code> in
 <td>Encrypts <code>Hello ChaCha20!</code> with a 32-byte key and 12-byte nonce. Decryption sets the same key and IV again, then processes the ciphertext. ChaCha20 hides data only.</td>
 <td><code>wc_Chacha_SetKey()</code>, <code>wc_Chacha_SetIV()</code>, <code>wc_Chacha_Process()</code></td>
 </tr>
+<tr>
+<td><code>05_AES_CBC_file.c</code></td>
+<td>Writes a sample file, adds PKCS#7 padding, encrypts with AES-CBC, decrypts, removes padding, and checks that the original bytes came back.</td>
+<td><code>wc_AesCbcEncrypt()</code>, <code>wc_AesCbcDecrypt()</code></td>
+</tr>
+<tr>
+<td><code>06_AES_CTR_file.c</code></td>
+<td>Writes a sample file, encrypts it in chunks with AES-CTR, decrypts it, and checks that the original bytes came back. CTR needs no padding.</td>
+<td><code>wc_AesCtrEncrypt()</code></td>
+</tr>
 </table>
 
 <h3>Common flow in the AES demos</h3>
@@ -691,7 +422,9 @@ make
 ./01_AES_ECB
 ./02_AES_CBC
 ./03_AES_CTR
-./04_ChaCha20</pre>
+./04_ChaCha20
+./05_AES_CBC_file
+./06_AES_CTR_file</pre>
 </section>
 
 </main>

@@ -1,126 +1,181 @@
+/***************************************************************************************************
+ * @file    04_ChaCha20.c
+ * @brief   Week 2 study example: ChaCha20 encrypt and decrypt a string.
+ *
+ * ChaCha20 is a stream cipher. It generates a keystream and XORs that
+ * keystream with the input. The same process encrypts and decrypts after
+ * the key and nonce are set again.
+ *
+ * Main wolfCrypt ChaCha20 APIs used in this file:
+ *
+ *   wc_Chacha_SetKey(chacha, key, keySz)
+ *     Load the 32-byte ChaCha20 key.
+ *     Return 0 on success.
+ *
+ *   wc_Chacha_SetIV(chacha, iv, counter)
+ *     Load the 12-byte nonce and starting counter.
+ *     Return 0 on success.
+ *
+ *   wc_Chacha_Process(chacha, out, in, len)
+ *     XOR len bytes with the ChaCha20 keystream.
+ *     Used for both encryption and decryption.
+ *     Return 0 on success.
+ *
+ * Coding notes (MISRA C):
+ * - Named constants instead of magic numbers
+ * - Fixed-width integer types
+ * - All API return values checked
+ * - Pointer parameters that are not modified are const
+ * - One exit point per function
+ * - Braces on every if / for / while
+ **************************************************************************************************/
+
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
 #include <wolfssl/options.h>
 #include <wolfssl/wolfcrypt/chacha.h>
+#include <wolfssl/wolfcrypt/types.h>
 
-#define KEY_SIZE    32
-#define IV_SIZE     12
+#define CRYPT_OK                 ((int32_t)0)
+#define CRYPT_ERROR              ((int32_t)1)
+#define CHACHA_KEY_SIZE_BYTES    ((uint32_t)32U)
+#define CHACHA_IV_SIZE_BYTES     ((uint32_t)12U)
+#define CHACHA_COUNTER_START     ((uint32_t)0U)
 
+static void print_hex(const char *label, const uint8_t *data, uint32_t length);
+static int32_t chacha20_crypt(const uint8_t *key,
+                              const uint8_t *iv,
+                              const uint8_t *input,
+                              uint8_t *output,
+                              uint32_t length);
+
+/***************************************************************************************************
+ * @brief Print a byte buffer as hexadecimal.
+ **************************************************************************************************/
+static void print_hex(const char *label, const uint8_t *data, uint32_t length)
+{
+    uint32_t index = 0U;
+
+    if ((label != NULL) && (data != NULL))
+    {
+        (void)printf("%s", label);
+
+        for (index = 0U; index < length; index++)
+        {
+            (void)printf("%02X", data[index]);
+        }
+
+        (void)printf("\n");
+    }
+}
+
+/***************************************************************************************************
+ * @brief Encrypt or decrypt with ChaCha20. The same operation does both.
+ **************************************************************************************************/
+static int32_t chacha20_crypt(const uint8_t *key,
+                              const uint8_t *iv,
+                              const uint8_t *input,
+                              uint8_t *output,
+                              uint32_t length)
+{
+    int32_t status = CRYPT_ERROR;
+    int wolf_status = 0;
+    ChaCha chacha;
+
+    if ((key != NULL) && (iv != NULL) && (input != NULL) &&
+        (output != NULL) && (length > 0U))
+    {
+        (void)memset(&chacha, 0, sizeof(chacha));
+
+        /* Load the 32-byte ChaCha20 key. */
+        wolf_status = wc_Chacha_SetKey(&chacha, key, CHACHA_KEY_SIZE_BYTES);
+
+        if (wolf_status == 0)
+        {
+            /* Load the 12-byte nonce and starting counter. */
+            wolf_status = wc_Chacha_SetIV(&chacha, iv, CHACHA_COUNTER_START);
+        }
+
+        if (wolf_status == 0)
+        {
+            /* XOR the input with the ChaCha20 keystream. */
+            wolf_status = wc_Chacha_Process(&chacha, output, input, length);
+        }
+
+        if (wolf_status == 0)
+        {
+            status = CRYPT_OK;
+        }
+        else
+        {
+            (void)printf("ChaCha20 failed: %d\n", wolf_status);
+        }
+    }
+
+    return status;
+}
+
+/***************************************************************************************************
+ * @brief Encrypt and decrypt a string with ChaCha20.
+ **************************************************************************************************/
 int main(void)
 {
-    /* 256-bit ChaCha20 key */
-    const byte key[KEY_SIZE] = {
-        0x00, 0x01, 0x02, 0x03,
-        0x04, 0x05, 0x06, 0x07,
-        0x08, 0x09, 0x0A, 0x0B,
-        0x0C, 0x0D, 0x0E, 0x0F,
-        0x10, 0x11, 0x12, 0x13,
-        0x14, 0x15, 0x16, 0x17,
-        0x18, 0x19, 0x1A, 0x1B
+    int32_t status = CRYPT_ERROR;
+    uint32_t plaintext_length = 0U;
+
+    static const uint8_t chacha_key[CHACHA_KEY_SIZE_BYTES] =
+    {
+        0x00U, 0x01U, 0x02U, 0x03U,
+        0x04U, 0x05U, 0x06U, 0x07U,
+        0x08U, 0x09U, 0x0AU, 0x0BU,
+        0x0CU, 0x0DU, 0x0EU, 0x0FU,
+        0x10U, 0x11U, 0x12U, 0x13U,
+        0x14U, 0x15U, 0x16U, 0x17U,
+        0x18U, 0x19U, 0x1AU, 0x1BU
     };
 
-    /* 96-bit nonce */
-    const byte iv[IV_SIZE] = {
-        0x00, 0x00, 0x00, 0x09,
-        0x00, 0x00, 0x00, 0x4A,
-        0x00, 0x00, 0x00, 0x00
+    static const uint8_t chacha_iv[CHACHA_IV_SIZE_BYTES] =
+    {
+        0x00U, 0x00U, 0x00U, 0x09U,
+        0x00U, 0x00U, 0x00U, 0x4AU,
+        0x00U, 0x00U, 0x00U, 0x00U
     };
 
-    const char plaintext[] = "Hello ChaCha20!";
+    static const uint8_t plaintext[] = "Hello ChaCha20!";
+    uint8_t ciphertext[sizeof(plaintext)];
+    uint8_t decrypted[sizeof(plaintext)];
 
-    byte ciphertext[sizeof(plaintext)];
-    byte decrypted[sizeof(plaintext)];
+    (void)memset(ciphertext, 0, sizeof(ciphertext));
+    (void)memset(decrypted, 0, sizeof(decrypted));
+    plaintext_length = (uint32_t)(sizeof(plaintext) - 1U);
 
-    ChaCha chacha;
-    int ret;
+    (void)printf("Plaintext : %s\n", plaintext);
 
-    printf("Plaintext : %s\n", plaintext);
+    status = chacha20_crypt(chacha_key,
+                            chacha_iv,
+                            plaintext,
+                            ciphertext,
+                            plaintext_length);
 
-    /*
-     * ---------------------------------------------------------
-     * Encryption
-     * ---------------------------------------------------------
-     */
+    if (status == CRYPT_OK)
+    {
+        print_hex("Ciphertext: ", ciphertext, plaintext_length);
 
-    ret = wc_Chacha_SetKey(&chacha, key, KEY_SIZE);
-
-    if (ret != 0) {
-        printf("wc_Chacha_SetKey() failed: %d\n", ret);
-        return 1;
+        /* Reset the key and nonce, then process the ciphertext. */
+        status = chacha20_crypt(chacha_key,
+                                chacha_iv,
+                                ciphertext,
+                                decrypted,
+                                plaintext_length);
     }
 
-    ret = wc_Chacha_SetIV(&chacha, iv, 0);
-
-    if (ret != 0) {
-        printf("wc_Chacha_SetIV() failed: %d\n", ret);
-        return 1;
+    if (status == CRYPT_OK)
+    {
+        decrypted[plaintext_length] = (uint8_t)'\0';
+        (void)printf("Decrypted : %s\n", decrypted);
     }
 
-    ret = wc_Chacha_Process(
-        &chacha,
-        ciphertext,
-        (const byte *)plaintext,
-        sizeof(plaintext) - 1
-    );
-
-    if (ret != 0) {
-        printf("Encryption failed: %d\n", ret);
-        return 1;
-    }
-
-    printf("Ciphertext: ");
-
-    for (size_t i = 0; i < sizeof(plaintext) - 1; i++) {
-        printf("%02X", ciphertext[i]);
-    }
-
-    printf("\n");
-
-    /*
-     * ---------------------------------------------------------
-     * Decryption
-     * ---------------------------------------------------------
-     *
-     * ChaCha20 is a stream cipher.
-     *
-     * Encryption:
-     *     plaintext XOR keystream = ciphertext
-     *
-     * Decryption:
-     *     ciphertext XOR same keystream = plaintext
-     *
-     * Therefore, we reset the IV and process the ciphertext.
-     */
-
-    ret = wc_Chacha_SetKey(&chacha, key, KEY_SIZE);
-
-    if (ret != 0) {
-        printf("wc_Chacha_SetKey() failed: %d\n", ret);
-        return 1;
-    }
-
-    ret = wc_Chacha_SetIV(&chacha, iv, 0);
-
-    if (ret != 0) {
-        printf("wc_Chacha_SetIV() failed: %d\n", ret);
-        return 1;
-    }
-
-    ret = wc_Chacha_Process(
-        &chacha,
-        decrypted,
-        ciphertext,
-        sizeof(plaintext) - 1
-    );
-
-    if (ret != 0) {
-        printf("Decryption failed: %d\n", ret);
-        return 1;
-    }
-
-    decrypted[sizeof(plaintext) - 1] = '\0';
-
-    printf("Decrypted : %s\n", decrypted);
-
-    return 0;
+    return (status == CRYPT_OK) ? 0 : 1;
 }

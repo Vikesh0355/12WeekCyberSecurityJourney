@@ -4,9 +4,11 @@ Week 2 - Symmetric Encryption
 Focus
 -----
 Week 2 is about confidentiality with a shared secret key.
-The same key encrypts and decrypts. Hashing is not encryption:
-a hash is one-way and fixed length, while encryption is reversible
-when you have the key.
+The same key encrypts and decrypts.
+
+Hashing is not encryption:
+- A hash is one-way and fixed length. It checks whether data changed.
+- Encryption is reversible with the key. It hides data.
 
 HMAC-SHA256 lives in Week 3, because it is message authentication.
 AES-GCM, AES-CCM, and ChaCha20-Poly1305 live in Week 4, because they
@@ -18,6 +20,9 @@ Topics
 - AES-128 block cipher: 16-byte block, 16-byte key
 - Modes: ECB, CBC, CTR
 - ChaCha20 stream cipher
+- PKCS#7 padding for CBC
+- File encryption and decryption
+- Why sharing the secret key is difficult
 
 Hands-on files
 --------------
@@ -26,6 +31,8 @@ Hands-on files
                        wolfSSL CBC does not add PKCS#7 padding
 03_AES_CTR.c           AES-128 CTR, works on any length
 04_ChaCha20.c          ChaCha20 keystream XOR
+05_AES_CBC_file.c      CBC file encrypt/decrypt with PKCS#7 padding
+06_AES_CTR_file.c      CTR file encrypt/decrypt, no padding
 
 Recap page
 ----------
@@ -36,16 +43,54 @@ Build
 cd src/Week2
 make
 make clean
+./01_AES_ECB
+./02_AES_CBC
+./03_AES_CTR
+./04_ChaCha20
+./05_AES_CBC_file
+./06_AES_CTR_file
+
+Hashing vs encryption
+---------------------
+Week 1 hash:
+  hello -> SHA-256 -> 32-byte digest
+  The digest cannot be turned back into "hello".
+
+Week 2 encryption:
+  plaintext + key -> ciphertext
+  ciphertext + same key -> plaintext
+
+A hash answers: did the data change?
+Encryption answers: can someone without the key read the data?
+
+Why sharing the secret key is hard
+----------------------------------
+AES and ChaCha20 use one secret key on both sides.
+The sender encrypts with that key. The receiver decrypts with the same key.
+
+The hard part is getting that key to the other side safely:
+- If you send the key in plaintext, an attacker can read it and then
+  decrypt every later message.
+- If you never send the key, the receiver cannot decrypt.
+- Every new partner needs a shared secret, which does not scale well.
+
+This is why later weeks introduce public-key cryptography.
+A public key can be shared openly. The matching private key stays secret.
 
 Key reminders
 -------------
 - ECB repeats ciphertext for identical plaintext blocks, so it is not
   used for real protocols.
 - CBC and CTR need a unique IV/counter for each encryption under a key.
+- CBC needs padding. CTR and ChaCha20 do not.
 - Encryption hides data. It does not by itself prove that the data
   was not modified. That is Week 3 and Week 4.
+- For a secure bootloader or OTA image, the boot decision is the
+  authentication tag or signature check, not file encryption.
 
-Still open for Week 2
----------------------
-- Encrypt and decrypt a file, not only in-memory strings
-- Write a short note on why sharing the secret key is the hard part
+Secure boot / OTA note
+----------------------
+A bootloader usually recomputes a tag or verifies a signature over the
+image and compares it with the stored value. That check is Week 3 and
+later signature work. Week 2 encryption is still useful when firmware
+must stay hidden, and it is the cipher engine behind CMAC, GCM, and CCM.
