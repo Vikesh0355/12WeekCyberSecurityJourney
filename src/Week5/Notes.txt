@@ -1,0 +1,76 @@
+Week 5 - Asymmetric Cryptography
+================================
+
+Focus
+-----
+Week 5 is about public-key cryptography.
+A key pair has two matching keys:
+- the public key can be shared
+- the private key must stay secret
+
+Week 2 used one shared secret key. Both sides needed that same AES or
+ChaCha20 key, and sending it safely was hard. RSA changes that:
+anyone with the public key can encrypt, and only the private-key
+holder can decrypt.
+
+Week 5 starts with RSA. RSA signatures are Week 7. ECC comes later
+in Week 5.
+
+Topics
+------
+- Public key, private key, key pair
+- RSA key generation
+- RSA public-key encryption
+- RSA private-key decryption
+- Why public keys can be shared
+
+Hands-on files
+--------------
+01_RSA_keygen.c     Generate an RSA-2048 key pair and save the public
+                    and private keys as PEM files
+02_RSA_encrypt.c    Load those key files, encrypt with the public
+                    key, decrypt with the private key, and compare
+                    the recovered text
+
+Generated key files
+-------------------
+week5_rsa_public.pem     Public key. This file can be shared.
+week5_rsa_private.pem    Private key. This file must stay secret.
+
+Build
+-----
+cd src/Week5
+make
+make clean
+./01_RSA_keygen
+./02_RSA_encrypt
+
+RSA in this demo
+----------------
+- RSA-2048: 2048-bit modulus, 256-byte ciphertext
+- Public exponent: 65537
+- Padding: PKCS#1 v1.5
+- The message must be short. RSA is not used to encrypt a large file
+  directly. A common pattern is: RSA wraps a random AES key, then AES
+  encrypts the file.
+
+wolfSSL APIs
+------------
+wc_InitRng(), wc_FreeRng()
+wc_InitRsaKey(), wc_MakeRsaKey(), wc_RsaSetRNG(), wc_RsaEncryptSize()
+wc_RsaKeyToPublicDer(), wc_RsaKeyToDer(), wc_DerToPem(), wc_PemToDer()
+wc_RsaPublicKeyDecode(), wc_RsaPrivateKeyDecode(), wc_FreeDer()
+wc_RsaPublicEncrypt(), wc_RsaPrivateDecrypt(), wc_FreeRsaKey()
+
+Key reminders
+-------------
+- The public key encrypts. The private key decrypts.
+- Sharing the public key does not reveal the private key.
+- Run 01_RSA_keygen first so the PEM key files exist.
+- 02_RSA_encrypt loads those files. It does not generate a new key pair.
+- Encrypt uses the public-key file. Decrypt uses the private-key file.
+- RSA encrypt/decrypt is not the same as RSA sign/verify.
+- wc_RsaPublicEncrypt() and wc_RsaPrivateDecrypt() return a length on
+  success, not 0.
+- This wolfSSL build needs --enable-keygen for wc_MakeRsaKey().
+- Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.

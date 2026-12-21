@@ -194,6 +194,9 @@ extern "C" {
 #undef  WOLFSSL_SYS_CA_CERTS
 #define WOLFSSL_SYS_CA_CERTS
 
+#undef  WOLFSSL_KEY_GEN
+#define WOLFSSL_KEY_GEN
+
 #undef  WOLFSSL_AES_COUNTER
 #define WOLFSSL_AES_COUNTER
 
