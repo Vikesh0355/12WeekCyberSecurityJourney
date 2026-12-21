@@ -89,6 +89,9 @@ extern "C" {
 #undef  ECC_MIN_KEY_SZ
 #define ECC_MIN_KEY_SZ 224
 
+#undef  HAVE_ECC_ENCRYPT
+#define HAVE_ECC_ENCRYPT
+
 #undef  NO_OLD_TLS
 #define NO_OLD_TLS
 

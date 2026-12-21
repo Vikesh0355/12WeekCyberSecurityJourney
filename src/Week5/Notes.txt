@@ -9,33 +9,41 @@ A key pair has two matching keys:
 - the private key must stay secret
 
 Week 2 used one shared secret key. Both sides needed that same AES or
-ChaCha20 key, and sending it safely was hard. RSA changes that:
-anyone with the public key can encrypt, and only the private-key
+ChaCha20 key, and sending it safely was hard. RSA and ECC change that:
+anyone with the public key can use it, and only the private-key
 holder can decrypt.
 
-Week 5 starts with RSA. RSA signatures are Week 7. ECC comes later
-in Week 5.
+RSA signatures are Week 7. ECDH key exchange is Week 6.
 
 Topics
 ------
 - Public key, private key, key pair
-- RSA key generation
-- RSA public-key encryption
-- RSA private-key decryption
+- RSA key generation, encryption, decryption
+- ECC key generation, encryption, decryption
 - Why public keys can be shared
 
 Hands-on files
 --------------
 01_RSA_keygen.c     Generate an RSA-2048 key pair and save the public
                     and private keys as PEM files
-02_RSA_encrypt.c    Load those key files, encrypt with the public
-                    key, decrypt with the private key, and compare
-                    the recovered text
+02_RSA_encrypt.c    Load those RSA key files, encrypt with the public
+                    key, decrypt with the private key
+03_ECC_keygen.c     Generate an ECC P-256 key pair and save the public
+                    and private keys as PEM files
+04_ECC_encrypt.c    Load those ECC key files, encrypt with the public
+                    key, decrypt with the private key
 
 Generated key files
 -------------------
-week5_rsa_public.pem     Public key. This file can be shared.
-week5_rsa_private.pem    Private key. This file must stay secret.
+week5_rsa_public.pem     RSA public key. This file can be shared.
+week5_rsa_private.pem    RSA private key. This file must stay secret.
+week5_ecc_public.pem     ECC public key. This file can be shared.
+week5_ecc_private.pem    ECC private key. This file must stay secret.
+
+Recap page
+----------
+Week5_Asymmetric_Cryptography_Notes.html
+Week5_ECC_Notes.html   Beginner ECC explanation: keys, shared secret, ECIES
 
 Build
 -----
@@ -44,6 +52,8 @@ make
 make clean
 ./01_RSA_keygen
 ./02_RSA_encrypt
+./03_ECC_keygen
+./04_ECC_encrypt
 
 RSA in this demo
 ----------------
@@ -54,6 +64,16 @@ RSA in this demo
   directly. A common pattern is: RSA wraps a random AES key, then AES
   encrypts the file.
 
+ECC in this demo
+----------------
+- Curve: P-256, key size 32 bytes
+- Private key: a secret number
+- Public key: a point on the curve
+- Encryption uses ECIES: a one-time sender key, the receiver public
+  key, and AES-128-CBC
+- The plaintext is padded to a multiple of 16 bytes because AES-CBC
+  needs whole blocks
+
 wolfSSL APIs
 ------------
 wc_InitRng(), wc_FreeRng()
@@ -61,16 +81,22 @@ wc_InitRsaKey(), wc_MakeRsaKey(), wc_RsaSetRNG(), wc_RsaEncryptSize()
 wc_RsaKeyToPublicDer(), wc_RsaKeyToDer(), wc_DerToPem(), wc_PemToDer()
 wc_RsaPublicKeyDecode(), wc_RsaPrivateKeyDecode(), wc_FreeDer()
 wc_RsaPublicEncrypt(), wc_RsaPrivateDecrypt(), wc_FreeRsaKey()
+wc_ecc_init(), wc_ecc_make_key(), wc_ecc_set_rng(), wc_ecc_size()
+wc_EccPublicKeyToDer(), wc_EccKeyToDer()
+wc_EccPublicKeyDecode(), wc_EccPrivateKeyDecode()
+wc_ecc_encrypt(), wc_ecc_decrypt(), wc_ecc_free()
 
 Key reminders
 -------------
 - The public key encrypts. The private key decrypts.
 - Sharing the public key does not reveal the private key.
-- Run 01_RSA_keygen first so the PEM key files exist.
-- 02_RSA_encrypt loads those files. It does not generate a new key pair.
+- Run 01_RSA_keygen first so the RSA PEM key files exist.
+- Run 03_ECC_keygen first so the ECC PEM key files exist.
 - Encrypt uses the public-key file. Decrypt uses the private-key file.
 - RSA encrypt/decrypt is not the same as RSA sign/verify.
 - wc_RsaPublicEncrypt() and wc_RsaPrivateDecrypt() return a length on
   success, not 0.
+- wc_ecc_encrypt() and wc_ecc_decrypt() return 0 on success.
 - This wolfSSL build needs --enable-keygen for wc_MakeRsaKey().
+- This wolfSSL build needs --enable-eccencrypt for wc_ecc_encrypt().
 - Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.

@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 5 - Asymmetric Cryptography Notes</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 5 — Asymmetric Cryptography</h1>
+  <p>Recap of public/private keys, RSA, ECC, PEM key files, and the Week 5 C programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Public key</div>
+  <div class="tag">Private key</div>
+  <div class="tag">RSA-2048</div>
+  <div class="tag">ECC P-256</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>Purpose:</strong> Recap Week 5 work. These programs generate a key pair,
+    save the public and private keys, encrypt with the public key, and decrypt
+    with the private key. The Week 5 outcome is to explain why a public key can
+    be shared and why a private key must stay secret.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#why">Part 1 — Why public-key cryptography is needed</a></li>
+      <li><a href="#rsa">Part 2 — RSA theory and APIs</a></li>
+      <li><a href="#files">Part 3 — PEM and DER key files</a></li>
+      <li><a href="#ecc">Part 4 — ECC theory and APIs</a></li>
+      <li><a href="Week5_ECC_Notes.html">Beginner ECC page — keys, shared secret, ECIES</a></li>
+      <li><a href="#hands-on">Part 5 — Hands-on C work recap</a></li>
+      <li><a href="#revision">Part 6 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="why" class="card">
+<h2>Part 1 — Why public-key cryptography is needed</h2>
+<p>
+Week 2 used one shared secret key. Both sides needed the same AES or ChaCha20
+key. Sending that secret safely was the hard part. Asymmetric cryptography uses
+a <strong>key pair</strong>:
+</p>
+
+<table>
+<tr><th>Key</th><th>Who may have it</th><th>Typical use in Week 5</th></tr>
+<tr><td>Public key</td><td>Anyone. It can be shared.</td><td>Encrypt a short message</td></tr>
+<tr><td>Private key</td><td>Only the owner. It must stay secret.</td><td>Decrypt that message</td></tr>
+</table>
+
+<pre>Sender                                 Receiver
+------                                 --------
+Has receiver public key                Has receiver private key
+Encrypts with public key  ---------->  Decrypts with private key
+</pre>
+
+<h3>Why the public key can be shared</h3>
+<p>
+The public key is built so that encrypting with it is easy, and reversing that
+operation without the private key is hard. Sharing the public key does not
+reveal the private key.
+</p>
+
+<h3>Symmetric vs asymmetric</h3>
+<table>
+<tr><th>Item</th><th>Week 2 symmetric</th><th>Week 5 asymmetric</th></tr>
+<tr><td>Keys</td><td>One shared secret key</td><td>Public key + private key</td></tr>
+<tr><td>Who encrypts</td><td>Anyone with the shared key</td><td>Anyone with the public key</td></tr>
+<tr><td>Who decrypts</td><td>Anyone with the shared key</td><td>Only the private-key holder</td></tr>
+<tr><td>Speed</td><td>Fast, good for large files</td><td>Slower, used for short data</td></tr>
+<tr><td>Common pattern</td><td>Encrypt the file directly</td><td>Wrap a random AES key, then AES encrypts the file</td></tr>
+</table>
+
+<div class="note">
+  RSA encrypt/decrypt is not the same as RSA sign/verify. Signatures are Week 7.
+  ECDH key exchange is Week 6.
+</div>
+</section>
+
+<section id="rsa" class="card">
+<h2>Part 2 — RSA theory and APIs</h2>
+<p>
+RSA security comes from the difficulty of factoring a large modulus.
+The Week 5 RSA demo uses <strong>RSA-2048</strong>.
+</p>
+
+<h3>RSA key pair</h3>
+<table>
+<tr><th>Value</th><th>Meaning</th></tr>
+<tr><td><code>p</code>, <code>q</code></td><td>Two secret primes. They stay in the private key.</td></tr>
+<tr><td><code>n = p * q</code></td><td>Modulus. Part of the public key. RSA-2048 means <code>n</code> is a 2048-bit number, about 617 decimal digits.</td></tr>
+<tr><td><code>e</code></td><td>Public exponent. This demo uses <code>65537</code>.</td></tr>
+<tr><td><code>d</code></td><td>Private exponent. Computed from <code>e</code>, <code>p</code>, and <code>q</code>. Kept secret.</td></tr>
+</table>
+
+<pre>Public key  = (n, e)
+Private key = (n, d) plus the secret primes
+
+Encrypt:  ciphertext = padded_plaintext^e mod n
+Decrypt:  plaintext  = ciphertext^d mod n
+</pre>
+
+<div class="note">
+  RSA-2048 does not mean <code>n = 2048</code>. It means <code>n</code> is
+  2048 bits long. Anyone may see <code>n</code>. Recovering the original
+  <code>p</code> and <code>q</code> from that product is the factoring problem.
+  Multiplying two primes is easy. Splitting the product back into those two
+  primes is the hard part for RSA-2048.
+</div>
+
+<h3>How the public and private keys are derived</h3>
+<ol>
+<li>The RNG produces two large secret primes, <code>p</code> and <code>q</code>. For RSA-2048, each prime is about 1024 bits.</li>
+<li>Compute the public modulus: <code>n = p * q</code>.</li>
+<li>Compute the secret totient: <code>φ(n) = (p - 1) * (q - 1)</code>.</li>
+<li>Choose the public exponent <code>e</code>. This demo uses <code>65537</code>. <code>e</code> must satisfy <code>gcd(e, φ(n)) = 1</code>.</li>
+<li>Compute the private exponent <code>d</code> so that <code>d * e ≡ 1 (mod φ(n))</code>.</li>
+<li>Store the public key as <code>(n, e)</code> and the private key as <code>(n, d)</code> plus the secret primes.</li>
+</ol>
+<p>
+<code>wc_MakeRsaKey()</code> performs these steps. The public PEM file stores
+the public key. The private PEM file stores the private key material.
+</p>
+
+<h3>Tiny RSA example</h3>
+<p>
+This uses the same recipe with small numbers so the arithmetic is easy to
+follow. Real RSA-2048 uses much larger primes.
+</p>
+<pre>p = 61
+q = 53
+n = 61 * 53 = 3233
+φ(n) = 60 * 52 = 3120
+e = 17
+d = 2753
+
+Public key  = (3233, 17)
+Private key = (3233, 2753) plus 61 and 53
+</pre>
+<p>
+<code>d</code> is the modular inverse of <code>e</code> modulo <code>φ(n)</code>:
+<code>17 * 2753 ≡ 1 (mod 3120)</code>, because
+<code>17 * 2753 = 46801</code> and <code>46801 = 15 * 3120 + 1</code>.
+</p>
+<p>If the message is <code>65</code>:</p>
+<pre>Encrypt: 65^17 mod 3233 = 2790
+Decrypt: 2790^2753 mod 3233 = 65
+</pre>
+
+<h3>Why 65537</h3>
+<ul>
+<li><code>65537</code> is <code>2^16 + 1</code>. Public encrypt needs only a few multiplications.</li>
+<li>It is odd, which RSA requires for <code>e</code>.</li>
+<li>It is the usual public exponent in wolfSSL, OpenSSL, and TLS certificates.</li>
+<li>wolfSSL names it <code>WC_RSA_EXPONENT</code>.</li>
+</ul>
+
+<h3>Padding, size, and blinding</h3>
+<ul>
+<li>This demo uses PKCS#1 v1.5 padding. Padding uses random bytes, so encrypt needs an RNG.</li>
+<li>RSA-2048 ciphertext is 256 bytes. The plaintext must be short.</li>
+<li>This wolfSSL build uses RSA blinding. Private decrypt mixes a random value into the ciphertext, does the private operation, then removes the mix. That makes timing attacks harder.</li>
+<li><code>wc_RsaPrivateDecrypt()</code> does not take an RNG argument, so the demo calls <code>wc_RsaSetRNG()</code> after loading the private key.</li>
+</ul>
+
+<h3>RSA APIs used in Week 5</h3>
+<table>
+<tr><th>API</th><th>What it does</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the RNG used for key generation, padding, and blinding.</td><td>0</td></tr>
+<tr><td><code>wc_InitRsaKey()</code></td><td>Initialize the RSA key object.</td><td>0</td></tr>
+<tr><td><code>wc_MakeRsaKey()</code></td><td>Generate an RSA-2048 key pair with exponent 65537.</td><td>0</td></tr>
+<tr><td><code>wc_RsaEncryptSize()</code></td><td>Return the modulus size in bytes. RSA-2048 returns 256.</td><td>positive length</td></tr>
+<tr><td><code>wc_RsaKeyToPublicDer()</code></td><td>Export the public key as DER bytes.</td><td>DER length</td></tr>
+<tr><td><code>wc_RsaKeyToDer()</code></td><td>Export the private key as DER bytes.</td><td>DER length</td></tr>
+<tr><td><code>wc_RsaPublicKeyDecode()</code></td><td>Load a public key from DER into <code>RsaKey</code>.</td><td>0</td></tr>
+<tr><td><code>wc_RsaPrivateKeyDecode()</code></td><td>Load a private key from DER into <code>RsaKey</code>.</td><td>0</td></tr>
+<tr><td><code>wc_RsaSetRNG()</code></td><td>Attach the RNG so private decrypt can use blinding.</td><td>0</td></tr>
+<tr><td><code>wc_RsaPublicEncrypt()</code></td><td>Encrypt with the public key.</td><td>ciphertext length</td></tr>
+<tr><td><code>wc_RsaPrivateDecrypt()</code></td><td>Decrypt with the private key.</td><td>plaintext length</td></tr>
+<tr><td><code>wc_FreeRsaKey()</code></td><td>Release the RSA key object.</td><td>0</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_RsaPublicEncrypt()</code> and <code>wc_RsaPrivateDecrypt()</code>
+  return a length on success, not 0. A negative return value is failure.
+  <code>wc_MakeRsaKey()</code> needs this wolfSSL build to include
+  <code>--enable-keygen</code>.
+</div>
+
+<h3>Is RSA-2048 still usable?</h3>
+<p>
+RSA-2048 has not been factored. It remains usable for this course and for many
+current systems when the private key stays secret and padding is used correctly.
+A future large quantum computer could break RSA, so long-term systems are moving
+toward post-quantum algorithms. That migration plan is not the same as a
+published break of RSA-2048.
+</p>
+</section>
+
+<section id="files" class="card">
+<h2>Part 3 — PEM and DER key files</h2>
+<p>
+<code>wc_MakeRsaKey()</code> and <code>wc_ecc_make_key()</code> create the key in
+memory. To keep the key after the program exits, the demo writes files.
+</p>
+
+<table>
+<tr><th>Format</th><th>What it is</th><th>Used for</th></tr>
+<tr><td>DER</td><td>Binary ASN.1 encoding of the key</td><td>wolfCrypt decode APIs</td></tr>
+<tr><td>PEM</td><td>DER wrapped as Base64 text with BEGIN/END lines</td><td>The saved <code>.pem</code> files</td></tr>
+</table>
+
+<pre>Generate in memory
+    -> export DER
+    -> convert DER to PEM
+    -> save .pem file
+
+Read .pem file
+    -> convert PEM to DER
+    -> decode DER into the key object
+    -> encrypt or decrypt
+</pre>
+
+<table>
+<tr><th>API</th><th>What it does</th><th>Success</th></tr>
+<tr><td><code>wc_DerToPem()</code></td><td>Convert DER key bytes into PEM text.</td><td>PEM length</td></tr>
+<tr><td><code>wc_PemToDer()</code></td><td>Convert PEM text back into a DER buffer.</td><td>0</td></tr>
+<tr><td><code>wc_FreeDer()</code></td><td>Release the DER buffer allocated by <code>wc_PemToDer()</code>.</td><td>—</td></tr>
+</table>
+
+<table>
+<tr><th>File</th><th>Meaning</th></tr>
+<tr><td><code>week5_rsa_public.pem</code></td><td>RSA public key. This file can be shared.</td></tr>
+<tr><td><code>week5_rsa_private.pem</code></td><td>RSA private key. This file must stay secret.</td></tr>
+<tr><td><code>week5_ecc_public.pem</code></td><td>ECC public key. This file can be shared.</td></tr>
+<tr><td><code>week5_ecc_private.pem</code></td><td>ECC private key. This file must stay secret.</td></tr>
+</table>
+</section>
+
+<section id="ecc" class="card">
+<h2>Part 4 — ECC theory and APIs</h2>
+<p>
+ECC means Elliptic Curve Cryptography. RSA depends on factoring.
+ECC depends on the elliptic-curve discrete logarithm: given a public point,
+find the secret number that produced it.
+A slower beginner explanation, including the shared secret, is in
+<a href="Week5_ECC_Notes.html">Week5_ECC_Notes.html</a>.
+</p>
+
+<h3>ECC key pair</h3>
+<table>
+<tr><th>Key</th><th>What it is</th></tr>
+<tr><td>Private key</td><td>A secret random number <code>d</code></td></tr>
+<tr><td>Public key</td><td>A curve point <code>Q = d * G</code></td></tr>
+<tr><td><code>G</code></td><td>A public generator point that everyone already knows</td></tr>
+</table>
+
+<p>
+The Week 5 ECC demo uses curve <strong>P-256</strong>, also called
+<code>secp256r1</code>. The key size is 32 bytes. Anyone can compute
+<code>Q</code> from <code>d</code> and <code>G</code>. Recovering
+<code>d</code> from <code>Q</code> is the hard problem.
+</p>
+
+<h3>RSA-2048 and ECC P-256</h3>
+<table>
+<tr><th>Item</th><th>RSA-2048</th><th>ECC P-256</th></tr>
+<tr><td>Hard problem</td><td>Factoring <code>n</code></td><td>Finding <code>d</code> from <code>Q</code></td></tr>
+<tr><td>Public key</td><td><code>n</code> and <code>e</code></td><td>Point <code>Q</code></td></tr>
+<tr><td>Private key</td><td><code>d</code> and the primes</td><td>Secret number <code>d</code></td></tr>
+<tr><td>Typical size</td><td>2048-bit modulus</td><td>256-bit key</td></tr>
+<tr><td>Week 5 encrypt</td><td>Direct public encrypt of a short message</td><td>ECIES: ephemeral key + receiver public key + AES</td></tr>
+</table>
+
+<h3>How ECC encryption works in this demo</h3>
+<p>
+ECC is usually not used as a direct copy of RSA public encrypt. The Week 5
+program uses <strong>ECIES</strong>:
+</p>
+<ol>
+<li>Load the receiver public key from <code>week5_ecc_public.pem</code>.</li>
+<li>Generate a one-time sender ECC key.</li>
+<li>Combine the sender private key with the receiver public key.</li>
+<li>Protect the padded message with AES-128-CBC and a MAC.</li>
+<li>Put the sender public point into the ciphertext.</li>
+<li>The receiver loads <code>week5_ecc_private.pem</code> and recovers the message.</li>
+</ol>
+
+<pre>Receiver key pair from 03_ECC_keygen
+One-time sender key created inside 04_ECC_encrypt
+
+Encrypt:
+  sender private + receiver public + padded plaintext
+      -> ciphertext
+
+Decrypt:
+  receiver private + ciphertext
+      -> padded plaintext
+      -> original message after PKCS#7 unpad
+</pre>
+
+<div class="note">
+  Default wolfSSL ECIES uses AES-128-CBC, so the plaintext is padded to a
+  multiple of 16 bytes. The demo ciphertext is longer than the plaintext
+  because it also carries the sender public point and the MAC.
+  ECDH shared secrets are Week 6. ECDSA signatures are Week 7.
+</div>
+
+<h3>ECC APIs used in Week 5</h3>
+<table>
+<tr><th>API</th><th>What it does</th><th>Success</th></tr>
+<tr><td><code>wc_ecc_init()</code></td><td>Initialize the ECC key object.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_make_key()</code></td><td>Generate a P-256 key pair. Key size is 32 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_size()</code></td><td>Return the ECC key size in bytes. P-256 returns 32.</td><td>positive size</td></tr>
+<tr><td><code>wc_EccPublicKeyToDer()</code></td><td>Export the public key as DER. Argument 1 writes SubjectPublicKeyInfo.</td><td>DER length</td></tr>
+<tr><td><code>wc_EccKeyToDer()</code></td><td>Export the private key as DER.</td><td>DER length</td></tr>
+<tr><td><code>wc_EccPublicKeyDecode()</code></td><td>Load a public key from DER into <code>ecc_key</code>.</td><td>0</td></tr>
+<tr><td><code>wc_EccPrivateKeyDecode()</code></td><td>Load a private key from DER into <code>ecc_key</code>.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_set_rng()</code></td><td>Attach the RNG. This build uses ECC timing resistance.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_encrypt()</code></td><td>Encrypt with the sender private key and receiver public key.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_decrypt()</code></td><td>Decrypt with the receiver private key.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_free()</code></td><td>Release the ECC key object.</td><td>0</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_ecc_encrypt()</code> and <code>wc_ecc_decrypt()</code> return 0 on
+  success. The ciphertext or plaintext length is written through the
+  <code>outSz</code> argument. This wolfSSL build needs
+  <code>--enable-eccencrypt</code> for those two APIs.
+</div>
+</section>
+
+<section id="hands-on" class="card">
+<h2>Part 5 — Hands-on C work recap</h2>
+
+<table>
+<tr><th>File</th><th>Job</th></tr>
+<tr><td><code>01_RSA_keygen.c</code></td><td>Generate RSA-2048 and save the PEM key files.</td></tr>
+<tr><td><code>02_RSA_encrypt.c</code></td><td>Load the RSA files, encrypt with the public key, decrypt with the private key.</td></tr>
+<tr><td><code>03_ECC_keygen.c</code></td><td>Generate ECC P-256 and save the PEM key files.</td></tr>
+<tr><td><code>04_ECC_encrypt.c</code></td><td>Load the ECC files, encrypt with the public key, decrypt with the private key.</td></tr>
+</table>
+
+<h3>RSA flow</h3>
+<pre>01_RSA_keygen
+  wc_InitRng()
+  wc_InitRsaKey()
+  wc_MakeRsaKey()
+  save week5_rsa_public.pem
+  save week5_rsa_private.pem
+
+02_RSA_encrypt
+  load public key
+  wc_RsaPublicEncrypt()
+  load private key
+  wc_RsaSetRNG()
+  wc_RsaPrivateDecrypt()
+  compare recovered text with the original
+</pre>
+
+<h3>ECC flow</h3>
+<pre>03_ECC_keygen
+  wc_InitRng()
+  wc_ecc_init()
+  wc_ecc_make_key()
+  save week5_ecc_public.pem
+  save week5_ecc_private.pem
+
+04_ECC_encrypt
+  load receiver public key
+  create one-time sender key
+  pad plaintext to 16-byte blocks
+  wc_ecc_encrypt()
+  load receiver private key
+  wc_ecc_decrypt()
+  remove padding and compare
+</pre>
+
+<h3>Headers to remember</h3>
+<pre>#include &lt;wolfssl/options.h&gt;
+#include &lt;wolfssl/wolfcrypt/asn_public.h&gt;
+#include &lt;wolfssl/wolfcrypt/rsa.h&gt;
+#include &lt;wolfssl/wolfcrypt/ecc.h&gt;
+#include &lt;wolfssl/wolfcrypt/random.h&gt;
+</pre>
+<p>
+<code>wolfssl/options.h</code> must come first so the application sees the same
+library build options. Week 5 also compiles with GNU C11 so the
+<code>WC_RNG</code> object matches the wolfSSL library layout.
+</p>
+
+<h3>Run</h3>
+<pre>cd src/Week5
+make
+./01_RSA_keygen
+./02_RSA_encrypt
+./03_ECC_keygen
+./04_ECC_encrypt</pre>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 6 — Quick revision</h2>
+<table>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+<tr>
+<td>What is a key pair?</td>
+<td>A matching public key and private key.</td>
+</tr>
+<tr>
+<td>Which key can be shared?</td>
+<td>The public key.</td>
+</tr>
+<tr>
+<td>Which key must stay secret?</td>
+<td>The private key.</td>
+</tr>
+<tr>
+<td>What does RSA-2048 mean?</td>
+<td>The modulus <code>n</code> is 2048 bits. Ciphertext is 256 bytes.</td>
+</tr>
+<tr>
+<td>How is an RSA key pair derived?</td>
+<td>Pick primes <code>p</code> and <code>q</code>, set <code>n = p * q</code>, choose <code>e</code>, then compute <code>d</code> from <code>e</code> and <code>φ(n)</code>.</td>
+</tr>
+<tr>
+<td>Why is the RSA public exponent 65537?</td>
+<td>It is the standard odd exponent. Public operations stay fast.</td>
+</tr>
+<tr>
+<td>Why does RSA encrypt need an RNG?</td>
+<td>PKCS#1 padding uses random bytes.</td>
+</tr>
+<tr>
+<td>Why does RSA private decrypt call <code>wc_RsaSetRNG()</code>?</td>
+<td>This build uses RSA blinding, and decrypt needs random bytes.</td>
+</tr>
+<tr>
+<td>Why save PEM and then convert back to DER?</td>
+<td>PEM is the readable key file. wolfCrypt decode APIs consume DER.</td>
+</tr>
+<tr>
+<td>What is an ECC private key?</td>
+<td>A secret number <code>d</code>.</td>
+</tr>
+<tr>
+<td>What is an ECC public key?</td>
+<td>The curve point <code>Q = d * G</code>.</td>
+</tr>
+<tr>
+<td>Which curve does the ECC demo use?</td>
+<td>P-256, key size 32 bytes.</td>
+</tr>
+<tr>
+<td>How does the ECC demo encrypt?</td>
+<td>ECIES: one-time sender key, receiver public key, and AES.</td>
+</tr>
+<tr>
+<td>What do the RSA encrypt/decrypt APIs return on success?</td>
+<td>A length.</td>
+</tr>
+<tr>
+<td>What do the ECC encrypt/decrypt APIs return on success?</td>
+<td>0. The length is written through <code>outSz</code>.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  key pair → public key can be shared → RSA key derivation and tiny example →
+  RSA-2048 keygen → PEM files →
+  RSA public encrypt / private decrypt → ECC P-256 keygen →
+  ECIES encrypt / decrypt → private key stays secret.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 5 Asymmetric Cryptography Notes • Recap for RSA, ECC, and the Week 5 C programs
+</footer>
+
+</body>
+</html>

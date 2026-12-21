@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 5 - ECC Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 5 — ECC explained slowly</h1>
+  <p>A beginner page for ECC keys, the shared secret, and the Week 5 ECC programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">ECC P-256</div>
+  <div class="tag">Shared secret</div>
+  <div class="tag">ECIES</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    RSA can wait. The main idea is: ECC keys first make a shared secret,
+    and that shared secret is then used to make AES keys.
+    The Week 5 RSA recap is in
+    <a href="Week5_Asymmetric_Cryptography_Notes.html">Week5_Asymmetric_Cryptography_Notes.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from zero</a></li>
+      <li><a href="#keys">Part 2 — What an ECC key pair is</a></li>
+      <li><a href="#secret">Part 3 — What the shared secret is</a></li>
+      <li><a href="#sender">Part 4 — Why encrypt needs a sender private key</a></li>
+      <li><a href="#used">Part 5 — Where the shared secret is used</a></li>
+      <li><a href="#demo">Part 6 — What the Week 5 programs do</a></li>
+      <li><a href="#api">Part 7 — APIs used by the ECC programs</a></li>
+      <li><a href="#revision">Part 8 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from zero</h2>
+<p>
+RSA and ECC both use a public key and a private key. The public key can be
+shared. The private key must stay secret.
+</p>
+<p>
+The difference is how they encrypt a message in this course.
+</p>
+
+<table>
+<tr><th>Question</th><th>RSA in Week 5</th><th>ECC in Week 5</th></tr>
+<tr>
+<td>What does the receiver publish?</td>
+<td>Public key <code>(n, e)</code></td>
+<td>Public point <code>Q</code></td>
+</tr>
+<tr>
+<td>What does the receiver keep secret?</td>
+<td>Private exponent <code>d</code> and the primes</td>
+<td>Secret number <code>d</code></td>
+</tr>
+<tr>
+<td>How is the message encrypted?</td>
+<td>The public key encrypts the short message directly.</td>
+<td>The two sides first make a shared secret. AES then encrypts the message.</td>
+</tr>
+</table>
+
+<div class="note">
+  If ECC feels confusing, it is usually because ECC encryption in this demo
+  is a team of two tools: ECC makes a shared secret, and AES encrypts the
+  message. The shared secret is the missing piece.
+</div>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 2 — What an ECC key pair is</h2>
+<p>
+ECC uses a public curve. Everyone already knows the curve and one special
+starting point on that curve. That starting point is called <code>G</code>.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr><td>Curve</td><td>The public playing field. Week 5 uses P-256.</td></tr>
+<tr><td><code>G</code></td><td>A public starting point that everyone knows.</td></tr>
+<tr><td>Private key <code>d</code></td><td>A secret random number. Keep it hidden.</td></tr>
+<tr><td>Public key <code>Q</code></td><td>A new point made from the secret number: <code>Q = d * G</code>.</td></tr>
+</table>
+
+<pre>Private key:  d     secret number
+Public key:   Q = d * G
+</pre>
+
+<p>
+Going from <code>d</code> to <code>Q</code> is easy. Going from
+<code>Q</code> back to <code>d</code> is hard. That is why <code>Q</code>
+can be shared.
+</p>
+
+<h3>What <code>03_ECC_keygen</code> creates</h3>
+<p>
+<code>03_ECC_keygen.c</code> makes the <strong>receiver</strong> key pair:
+</p>
+<pre>Receiver private key:  dR     secret number
+Receiver public key:   QR = dR * G
+</pre>
+<p>
+It saves:
+</p>
+<table>
+<tr><th>File</th><th>Who may have it</th></tr>
+<tr><td><code>week5_ecc_public.pem</code></td><td>Anyone. The sender needs this to encrypt.</td></tr>
+<tr><td><code>week5_ecc_private.pem</code></td><td>Only the receiver. Decrypt needs this.</td></tr>
+</table>
+</section>
+
+<section id="secret" class="card">
+<h2>Part 3 — What the shared secret is</h2>
+<p>
+A shared secret is a value that both sides can compute, and that an outsider
+cannot compute from the public keys alone.
+</p>
+<p>
+Each side mixes <strong>one private key</strong> with
+<strong>the other side’s public key</strong>.
+</p>
+
+<pre>Sender computes:
+  shared secret = sender private * receiver public
+
+Receiver computes:
+  shared secret = receiver private * sender public
+</pre>
+
+<p>
+Those two lines look different, but they produce the same value:
+</p>
+<pre>sender private * receiver public
+  = dS * QR
+  = dS * (dR * G)
+  = dR * (dS * G)
+  = dR * QS
+  = receiver private * sender public
+</pre>
+
+<div class="note">
+  The shared secret is a secret number, 32 bytes for P-256.
+  It is not the message. It is not stored in the PEM files.
+  wolfSSL creates it in memory during encrypt and decrypt, then throws it away.
+</div>
+
+<h3>A two-person picture</h3>
+<pre>Receiver already has:
+  private dR, public QR
+
+Sender creates a one-time key:
+  private dS, public QS
+
+Sender:   dS mixed with QR  -> secret S
+Receiver: dR mixed with QS  -> same secret S
+</pre>
+
+<p>
+An outsider can see <code>QR</code> and <code>QS</code>. Finding
+<code>S</code> from only those public points is hard.
+</p>
+</section>
+
+<section id="sender" class="card">
+<h2>Part 4 — Why encrypt needs a sender private key</h2>
+<p>
+This is the step that feels strange after RSA.
+</p>
+<p>
+RSA encryption needs only the receiver public key.
+ECC encryption in this demo first needs a shared secret.
+A shared secret needs one private key on each side.
+</p>
+
+<table>
+<tr><th>Side</th><th>What it has</th><th>What it still needs</th></tr>
+<tr>
+<td>Sender</td>
+<td>Receiver public key</td>
+<td>Its own private key, so it can make the shared secret</td>
+</tr>
+<tr>
+<td>Receiver</td>
+<td>Receiver private key</td>
+<td>Sender public key, which arrives inside the ciphertext</td>
+</tr>
+</table>
+
+<p>
+<code>04_ECC_encrypt.c</code> therefore creates a one-time sender key pair
+before calling <code>wc_ecc_encrypt()</code>:
+</p>
+<pre>One-time sender private:  dS
+One-time sender public:   QS = dS * G
+</pre>
+
+<p>
+The sender private key is used only on the sender machine, and only to make
+the shared secret. It is not sent. After encryption, that one-time key can
+be discarded.
+</p>
+
+<pre>Encrypt needs:
+  sender private     to create the shared secret
+  receiver public    the other half of that shared secret
+  padded message     the data AES will protect
+
+Decrypt needs:
+  receiver private
+  ciphertext         which already contains the sender public point
+</pre>
+</section>
+
+<section id="used" class="card">
+<h2>Part 5 — Where the shared secret is used</h2>
+<p>
+The shared secret is used <strong>inside</strong>
+<code>wc_ecc_encrypt()</code> and <code>wc_ecc_decrypt()</code>.
+The Week 5 C file never prints it.
+</p>
+<p>
+The shared secret is not used as the AES key directly. wolfSSL first runs it
+through HKDF-SHA256. HKDF turns the shared secret into two working keys:
+</p>
+<pre>shared secret
+    -> HKDF-SHA256
+    -> AES-128 key      used to encrypt the message
+    -> HMAC-SHA256 key  used to protect the ciphertext
+</pre>
+
+<h3>Inside encrypt</h3>
+<pre>1. shared secret = sender private * receiver public
+2. HKDF turns that secret into AES key and MAC key
+3. AES-128-CBC encrypts the padded message
+4. HMAC-SHA256 makes a MAC
+5. ciphertext = sender public point + AES ciphertext + MAC
+</pre>
+
+<h3>Inside decrypt</h3>
+<pre>1. read the sender public point from the ciphertext
+2. shared secret = receiver private * sender public
+3. the same HKDF makes the same AES key and MAC key
+4. check the MAC
+5. AES decrypt recovers the padded message
+</pre>
+
+<div class="note">
+  After decrypt, <code>04_ECC_encrypt.c</code> removes PKCS#7 padding and
+  compares the recovered text with the original message.
+  The plaintext is padded because default wolfSSL ECIES uses AES-128-CBC,
+  and AES-CBC needs whole 16-byte blocks.
+</div>
+
+<h3>One sentence to remember</h3>
+<p>
+ECC keys make the shared secret. The shared secret makes the AES and MAC
+keys. AES and HMAC protect the message.
+</p>
+</section>
+
+<section id="demo" class="card">
+<h2>Part 6 — What the Week 5 programs do</h2>
+
+<h3><code>03_ECC_keygen.c</code></h3>
+<pre>create receiver key pair
+save week5_ecc_public.pem
+save week5_ecc_private.pem
+</pre>
+
+<h3><code>04_ECC_encrypt.c</code></h3>
+<pre>load receiver public key
+create one-time sender key
+pad the message to 16-byte blocks
+wc_ecc_encrypt()
+    inside: shared secret -> HKDF -> AES + HMAC
+load receiver private key
+wc_ecc_decrypt()
+    inside: same shared secret -> same AES + HMAC
+remove padding
+compare with the original message
+</pre>
+
+<table>
+<tr><th>Key</th><th>Lifetime</th><th>Job</th></tr>
+<tr>
+<td>Receiver key pair</td>
+<td>Saved in PEM files</td>
+<td>The lasting identity that can receive messages</td>
+</tr>
+<tr>
+<td>Sender key pair</td>
+<td>Created only for this encrypt</td>
+<td>Lets the sender make a fresh shared secret</td>
+</tr>
+</table>
+</section>
+
+<section id="api" class="card">
+<h2>Part 7 — APIs used by the ECC programs</h2>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the random number generator.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_init()</code></td><td>Prepare an empty ECC key object.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_make_key()</code></td><td>Create <code>d</code> and <code>Q = d * G</code>.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_size()</code></td><td>Return the key size. P-256 returns 32.</td><td>positive size</td></tr>
+<tr><td><code>wc_EccPublicKeyToDer()</code></td><td>Export the public key as DER bytes.</td><td>DER length</td></tr>
+<tr><td><code>wc_EccKeyToDer()</code></td><td>Export the private key as DER bytes.</td><td>DER length</td></tr>
+<tr><td><code>wc_DerToPem()</code></td><td>Turn DER into a PEM file.</td><td>PEM length</td></tr>
+<tr><td><code>wc_PemToDer()</code></td><td>Turn a PEM file back into DER.</td><td>0</td></tr>
+<tr><td><code>wc_EccPublicKeyDecode()</code></td><td>Load the public key from DER.</td><td>0</td></tr>
+<tr><td><code>wc_EccPrivateKeyDecode()</code></td><td>Load the private key from DER.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_set_rng()</code></td><td>Give the ECC key an RNG for timing-resistant work.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_encrypt()</code></td><td>Make the shared secret, then AES-encrypt the message.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_decrypt()</code></td><td>Recreate the shared secret, then AES-decrypt the message.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_free()</code></td><td>Release the ECC key object.</td><td>0</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_ecc_encrypt()</code> and <code>wc_ecc_decrypt()</code> hide the
+  shared secret, HKDF, AES, and HMAC. Your C file only passes the keys and
+  the message.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 8 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What is an ECC private key?</td>
+<td>A secret number <code>d</code>.</td>
+</tr>
+<tr>
+<td>What is an ECC public key?</td>
+<td>A curve point <code>Q = d * G</code>.</td>
+</tr>
+<tr>
+<td>Why can the public key be shared?</td>
+<td>Finding <code>d</code> from <code>Q</code> is hard.</td>
+</tr>
+<tr>
+<td>What is the shared secret?</td>
+<td>A secret value both sides can compute from one private key and the other public key.</td>
+</tr>
+<tr>
+<td>Why does encrypt need a sender private key?</td>
+<td>The shared secret needs a private key on the sender side.</td>
+</tr>
+<tr>
+<td>Is the sender private key sent to the receiver?</td>
+<td>No. The ciphertext carries the sender public point.</td>
+</tr>
+<tr>
+<td>Where is the shared secret used?</td>
+<td>Inside <code>wc_ecc_encrypt()</code> and <code>wc_ecc_decrypt()</code>, as input to HKDF.</td>
+</tr>
+<tr>
+<td>Does the shared secret encrypt the message itself?</td>
+<td>No. HKDF turns it into an AES key and a MAC key. AES encrypts the message.</td>
+</tr>
+<tr>
+<td>Which key pair is saved by keygen?</td>
+<td>The receiver key pair.</td>
+</tr>
+<tr>
+<td>Which key pair is one-time?</td>
+<td>The sender key pair created inside the encrypt program.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  ECC key pair → public point can be shared → shared secret →
+  sender private key creates that secret → HKDF makes AES and MAC keys →
+  AES encrypts the message → receiver private key recreates the same secret.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 5 ECC Notes • Beginner explanation of keys, shared secret, and ECIES
+</footer>
+
+</body>
+</html>
