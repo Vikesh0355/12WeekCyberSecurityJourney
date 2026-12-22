@@ -203,6 +203,14 @@ It saves:
 <tr><td><code>week5_ecc_public.pem</code></td><td>Anyone. The sender needs this to encrypt.</td></tr>
 <tr><td><code>week5_ecc_private.pem</code></td><td>Only the receiver. Decrypt needs this.</td></tr>
 </table>
+
+<div class="note">
+  The two PEM files are only the <strong>receiver</strong> key pair.
+  The sender also creates a key pair, but that pair is one-time and stays
+  in memory inside <code>04_ECC_encrypt.c</code>. It is not saved as a PEM file.
+  The sender public point is placed inside the ciphertext, so decrypt can
+  recover the message with the receiver private key.
+</div>
 </section>
 
 <section id="secret" class="card">
@@ -239,6 +247,23 @@ Those two lines look different, but they produce the same value:
   It is not the message. It is not stored in the PEM files.
   wolfSSL creates it in memory during encrypt and decrypt, then throws it away.
 </div>
+
+<h3>Who creates the shared secret?</h3>
+<p>
+<strong>Both</strong> the sender and the receiver create it.
+Each side computes the same secret locally. The secret itself is never sent.
+</p>
+<pre>Sender creates it during encrypt:
+  sender private * receiver public = shared secret
+
+Receiver creates it during decrypt:
+  receiver private * sender public = same shared secret
+</pre>
+<p>
+The ciphertext carries only the sender public key, the AES ciphertext, and
+the MAC. An outsider who sees those public values still cannot compute the
+shared secret.
+</p>
 
 <h3>A two-person picture</h3>
 <pre>Receiver already has:
@@ -340,6 +365,36 @@ through HKDF-SHA256. HKDF turns the shared secret into two working keys:
 5. AES decrypt recovers the padded message
 </pre>
 
+<h3>How the receiver gets the sender public key</h3>
+<p>
+The sender public key is <strong>not encrypted</strong>. It sits at the
+front of the ciphertext in plain form, so the receiver can read it before
+any AES or HMAC key exists.
+</p>
+<pre>Ciphertext layout in this demo:
+  [ sender public key ] [ AES ciphertext ] [ HMAC-SHA256 MAC ]
+
+P-256 sender public key = 65 bytes
+  1 byte prefix 0x04 + 32 bytes X + 32 bytes Y
+
+Example length:
+  129 bytes = 65 public key + 32 AES ciphertext + 32 MAC
+</pre>
+<p>
+Decrypt then uses this order:
+</p>
+<pre>1. Read the first 65 bytes -> sender public key
+2. receiver private + sender public -> shared secret
+3. HKDF-SHA256 -> AES-128 key and HMAC-SHA256 key
+4. Check the MAC
+5. AES decrypt -> padded plaintext
+</pre>
+<p>
+That is why <code>04_ECC_encrypt.c</code> can call
+<code>wc_ecc_decrypt()</code> with <code>pubKey = NULL</code>.
+The sender public key is already inside the ciphertext.
+</p>
+
 <div class="note">
   After decrypt, <code>04_ECC_encrypt.c</code> removes PKCS#7 padding and
   compares the recovered text with the original message.
@@ -440,12 +495,20 @@ compare with the original message
 <td>A secret value both sides can compute from one private key and the other public key.</td>
 </tr>
 <tr>
+<td>Who creates the shared secret?</td>
+<td>Both sender and receiver. Each side computes it locally. The secret itself is never sent.</td>
+</tr>
+<tr>
 <td>Why does encrypt need a sender private key?</td>
 <td>The shared secret needs a private key on the sender side.</td>
 </tr>
 <tr>
 <td>Is the sender private key sent to the receiver?</td>
 <td>No. The ciphertext carries the sender public point.</td>
+</tr>
+<tr>
+<td>How does the receiver get the sender public key?</td>
+<td>It reads the first 65 bytes of the ciphertext. That public key is not encrypted, so AES and HMAC keys are not needed yet.</td>
 </tr>
 <tr>
 <td>Where is the shared secret used?</td>
@@ -467,8 +530,8 @@ compare with the original message
 
 <div class="note">
   <strong>Study sequence:</strong>
-  ECC key pair → public point can be shared → shared secret →
-  sender private key creates that secret → HKDF makes AES and MAC keys →
+  ECC key pair → public point can be shared → both sides create the shared secret →
+  sender public key travels in the ciphertext → HKDF makes AES and MAC keys →
   AES encrypts the message → receiver private key recreates the same secret.
 </div>
 </section>

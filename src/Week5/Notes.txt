@@ -69,8 +69,18 @@ ECC in this demo
 - Curve: P-256, key size 32 bytes
 - Private key: a secret number
 - Public key: a point on the curve
+- 03_ECC_keygen saves only the receiver key pair:
+  week5_ecc_public.pem and week5_ecc_private.pem
+- 04_ECC_encrypt creates a one-time sender key pair in memory.
+  That sender pair is not saved as a PEM file.
 - Encryption uses ECIES: a one-time sender key, the receiver public
   key, and AES-128-CBC
+- Both sender and receiver create the same shared secret.
+  The shared secret itself is never sent.
+- Ciphertext layout:
+  sender public key (65 bytes) + AES ciphertext + HMAC-SHA256 MAC
+- The sender public key is not encrypted, so the receiver can read it
+  first, then create the shared secret, then create the AES and HMAC keys.
 - The plaintext is padded to a multiple of 16 bytes because AES-CBC
   needs whole blocks
 
