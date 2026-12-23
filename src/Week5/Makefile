@@ -10,7 +10,8 @@ LDFLAGS = -L$(WOLFSSL)/src/.libs \
 
 LIBS = -lwolfssl
 
-all: 01_RSA_keygen 02_RSA_encrypt 03_ECC_keygen 04_ECC_encrypt
+all: 01_RSA_keygen 02_RSA_encrypt 03_ECC_keygen 04_ECC_encrypt \
+     05_Ed25519_keygen 06_Ed25519_sign
 
 01_RSA_keygen: 01_RSA_keygen.c
 	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
@@ -24,8 +25,16 @@ all: 01_RSA_keygen 02_RSA_encrypt 03_ECC_keygen 04_ECC_encrypt
 04_ECC_encrypt: 04_ECC_encrypt.c
 	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
 
+05_Ed25519_keygen: 05_Ed25519_keygen.c
+	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
+
+06_Ed25519_sign: 06_Ed25519_sign.c
+	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
+
 clean:
 	rm -f 01_RSA_keygen 02_RSA_encrypt 03_ECC_keygen 04_ECC_encrypt \
+	      05_Ed25519_keygen 06_Ed25519_sign \
 	      01_RSA_encrypt \
 	      week5_rsa_public.pem week5_rsa_private.pem \
-	      week5_ecc_public.pem week5_ecc_private.pem
+	      week5_ecc_public.pem week5_ecc_private.pem \
+	      week5_ed25519_public.pem week5_ed25519_private.pem

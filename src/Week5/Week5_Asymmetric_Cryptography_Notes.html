@@ -91,7 +91,7 @@ footer {
 
 <header>
   <h1>Week 5 — Asymmetric Cryptography</h1>
-  <p>Recap of public/private keys, RSA, ECC, PEM key files, and the Week 5 C programs</p>
+  <p>Recap of public/private keys, RSA, ECC, Ed25519, PEM key files, and the Week 5 C programs</p>
 </header>
 
 <main>
@@ -101,13 +101,16 @@ footer {
   <div class="tag">Private key</div>
   <div class="tag">RSA-2048</div>
   <div class="tag">ECC P-256</div>
+  <div class="tag">Ed25519</div>
   <div class="tag">wolfSSL</div>
 
   <div class="note">
-    <strong>Purpose:</strong> Recap Week 5 work. These programs generate a key pair,
-    save the public and private keys, encrypt with the public key, and decrypt
-    with the private key. The Week 5 outcome is to explain why a public key can
-    be shared and why a private key must stay secret.
+    <strong>Purpose:</strong> Recap Week 5 work. The RSA and ECC programs generate
+    a key pair, save the public and private keys, encrypt with the public key,
+    and decrypt with the private key. The Ed25519 programs generate a key pair,
+    sign with the private key, and verify with the public key. The Week 5
+    outcome is to explain why a public key can be shared and why a private key
+    must stay secret.
   </div>
 
   <div class="toc">
@@ -118,8 +121,9 @@ footer {
       <li><a href="#files">Part 3 — PEM and DER key files</a></li>
       <li><a href="#ecc">Part 4 — ECC theory and APIs</a></li>
       <li><a href="Week5_ECC_Notes.html">Beginner ECC page — keys, shared secret, ECIES</a></li>
-      <li><a href="#hands-on">Part 5 — Hands-on C work recap</a></li>
-      <li><a href="#revision">Part 6 — Quick revision</a></li>
+      <li><a href="#ed25519">Part 5 — Ed25519 theory and APIs</a></li>
+      <li><a href="#hands-on">Part 6 — Hands-on C work recap</a></li>
+      <li><a href="#revision">Part 7 — Quick revision</a></li>
     </ol>
   </div>
 </div>
@@ -291,8 +295,9 @@ published break of RSA-2048.
 <section id="files" class="card">
 <h2>Part 3 — PEM and DER key files</h2>
 <p>
-<code>wc_MakeRsaKey()</code> and <code>wc_ecc_make_key()</code> create the key in
-memory. To keep the key after the program exits, the demo writes files.
+<code>wc_MakeRsaKey()</code>, <code>wc_ecc_make_key()</code>, and
+<code>wc_ed25519_make_key()</code> create the key in memory. To keep the key
+after the program exits, the demo writes files.
 </p>
 
 <table>
@@ -325,6 +330,8 @@ Read .pem file
 <tr><td><code>week5_rsa_private.pem</code></td><td>RSA private key. This file must stay secret.</td></tr>
 <tr><td><code>week5_ecc_public.pem</code></td><td>ECC public key. This file can be shared.</td></tr>
 <tr><td><code>week5_ecc_private.pem</code></td><td>ECC private key. This file must stay secret.</td></tr>
+<tr><td><code>week5_ed25519_public.pem</code></td><td>Ed25519 public key. This file can be shared.</td></tr>
+<tr><td><code>week5_ed25519_private.pem</code></td><td>Ed25519 private key. This file must stay secret.</td></tr>
 </table>
 </section>
 
@@ -421,8 +428,71 @@ Decrypt:
 </div>
 </section>
 
+<section id="ed25519" class="card">
+<h2>Part 5 — Ed25519 theory and APIs</h2>
+<p>
+Ed25519 is an Edwards-curve signature algorithm. The private key signs a
+message. The public key checks that signature. Anyone with the public key can
+verify. Only the private-key holder can create a valid signature.
+</p>
+
+<h3>Ed25519 key pair</h3>
+<table>
+<tr><th>Item</th><th>Size</th><th>Who may have it</th></tr>
+<tr><td>Private key</td><td>32 bytes</td><td>Only the owner. It must stay secret.</td></tr>
+<tr><td>Public key</td><td>32 bytes</td><td>Anyone. It can be shared.</td></tr>
+<tr><td>Signature</td><td>64 bytes</td><td>Anyone. It travels with the message.</td></tr>
+</table>
+
+<pre>Signer                                 Verifier
+------                                 --------
+Has private key                        Has public key
+Signs the message  ----------------->  Checks the signature
+</pre>
+
+<h3>RSA / ECC encrypt and Ed25519 sign</h3>
+<table>
+<tr><th>Item</th><th>RSA / ECC in Week 5</th><th>Ed25519</th></tr>
+<tr><td>Job</td><td>Hide a short message</td><td>Prove who signed a message</td></tr>
+<tr><td>Private key</td><td>Decrypt</td><td>Sign</td></tr>
+<tr><td>Public key</td><td>Encrypt</td><td>Verify</td></tr>
+<tr><td>Output</td><td>Ciphertext</td><td>64-byte signature</td></tr>
+</table>
+
+<div class="note">
+  Ed25519 signing is deterministic. After the key pair exists, sign and verify
+  do not need an RNG. Key generation still needs random bytes.
+  Curve25519 / X25519 is the matching key-exchange algorithm and belongs with
+  Week 6 key exchange.
+</div>
+
+<h3>Ed25519 APIs used in Week 5</h3>
+<table>
+<tr><th>API</th><th>What it does</th><th>Success</th></tr>
+<tr><td><code>wc_ed25519_init()</code></td><td>Initialize the Ed25519 key object.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_make_key()</code></td><td>Generate an Ed25519 key pair. Key size is 32 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_size()</code></td><td>Return the private-key size in bytes. This returns 32.</td><td>positive size</td></tr>
+<tr><td><code>wc_Ed25519PublicKeyToDer()</code></td><td>Export the public key as DER. Argument 1 writes SubjectPublicKeyInfo.</td><td>DER length</td></tr>
+<tr><td><code>wc_Ed25519KeyToDer()</code></td><td>Export the private key as DER, including the public key.</td><td>DER length</td></tr>
+<tr><td><code>wc_Ed25519PublicKeyDecode()</code></td><td>Load a public key from DER into <code>ed25519_key</code>.</td><td>0</td></tr>
+<tr><td><code>wc_Ed25519PrivateKeyDecode()</code></td><td>Load a private key from DER into <code>ed25519_key</code>.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_sign_msg()</code></td><td>Sign a message with the private key.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_verify_msg()</code></td><td>Verify a signature with the public key. <code>res</code> is 1 when valid. A bad signature returns <code>SIG_VERIFY_E</code>.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_sig_size()</code></td><td>Return the signature size in bytes. This returns 64.</td><td>positive size</td></tr>
+<tr><td><code>wc_ed25519_free()</code></td><td>Release the Ed25519 key object.</td><td>—</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_ed25519_sign_msg()</code> returns 0 on success.
+  <code>wc_ed25519_verify_msg()</code> returns 0 and writes 1 into
+  <code>res</code> when the signature is valid. A changed signature returns
+  <code>SIG_VERIFY_E</code>.
+  This wolfSSL build needs <code>--enable-ed25519</code> for these APIs.
+</div>
+</section>
+
 <section id="hands-on" class="card">
-<h2>Part 5 — Hands-on C work recap</h2>
+<h2>Part 6 — Hands-on C work recap</h2>
 
 <table>
 <tr><th>File</th><th>Job</th></tr>
@@ -430,6 +500,8 @@ Decrypt:
 <tr><td><code>02_RSA_encrypt.c</code></td><td>Load the RSA files, encrypt with the public key, decrypt with the private key.</td></tr>
 <tr><td><code>03_ECC_keygen.c</code></td><td>Generate ECC P-256 and save the PEM key files.</td></tr>
 <tr><td><code>04_ECC_encrypt.c</code></td><td>Load the ECC files, encrypt with the public key, decrypt with the private key.</td></tr>
+<tr><td><code>05_Ed25519_keygen.c</code></td><td>Generate Ed25519 and save the PEM key files.</td></tr>
+<tr><td><code>06_Ed25519_sign.c</code></td><td>Load the Ed25519 files, sign with the private key, verify with the public key.</td></tr>
 </table>
 
 <h3>RSA flow</h3>
@@ -467,11 +539,28 @@ Decrypt:
   remove padding and compare
 </pre>
 
+<h3>Ed25519 flow</h3>
+<pre>05_Ed25519_keygen
+  wc_InitRng()
+  wc_ed25519_init()
+  wc_ed25519_make_key()
+  save week5_ed25519_public.pem
+  save week5_ed25519_private.pem
+
+06_Ed25519_sign
+  load private key
+  wc_ed25519_sign_msg()
+  load public key
+  wc_ed25519_verify_msg()
+  change one signature byte and verify again
+</pre>
+
 <h3>Headers to remember</h3>
 <pre>#include &lt;wolfssl/options.h&gt;
 #include &lt;wolfssl/wolfcrypt/asn_public.h&gt;
 #include &lt;wolfssl/wolfcrypt/rsa.h&gt;
 #include &lt;wolfssl/wolfcrypt/ecc.h&gt;
+#include &lt;wolfssl/wolfcrypt/ed25519.h&gt;
 #include &lt;wolfssl/wolfcrypt/random.h&gt;
 </pre>
 <p>
@@ -486,11 +575,13 @@ make
 ./01_RSA_keygen
 ./02_RSA_encrypt
 ./03_ECC_keygen
-./04_ECC_encrypt</pre>
+./04_ECC_encrypt
+./05_Ed25519_keygen
+./06_Ed25519_sign</pre>
 </section>
 
 <section id="revision" class="card">
-<h2>Part 6 — Quick revision</h2>
+<h2>Part 7 — Quick revision</h2>
 <table>
 <tr>
 <th>Question</th>
@@ -556,6 +647,18 @@ make
 <td>What do the ECC encrypt/decrypt APIs return on success?</td>
 <td>0. The length is written through <code>outSz</code>.</td>
 </tr>
+<tr>
+<td>What does Ed25519 do?</td>
+<td>The private key signs a message. The public key verifies the signature.</td>
+</tr>
+<tr>
+<td>How large is an Ed25519 signature?</td>
+<td>64 bytes.</td>
+</tr>
+<tr>
+<td>What do the Ed25519 sign/verify APIs return on success?</td>
+<td>Sign returns 0. Verify returns 0 and writes 1 into <code>res</code> when valid. A bad signature returns <code>SIG_VERIFY_E</code>.</td>
+</tr>
 </table>
 
 <div class="note">
@@ -563,14 +666,15 @@ make
   key pair → public key can be shared → RSA key derivation and tiny example →
   RSA-2048 keygen → PEM files →
   RSA public encrypt / private decrypt → ECC P-256 keygen →
-  ECIES encrypt / decrypt → private key stays secret.
+  ECIES encrypt / decrypt → Ed25519 keygen →
+  Ed25519 sign / verify → private key stays secret.
 </div>
 </section>
 
 </main>
 
 <footer>
-Week 5 Asymmetric Cryptography Notes • Recap for RSA, ECC, and the Week 5 C programs
+Week 5 Asymmetric Cryptography Notes • Recap for RSA, ECC, Ed25519, and the Week 5 C programs
 </footer>
 
 </body>

@@ -13,6 +13,9 @@ ChaCha20 key, and sending it safely was hard. RSA and ECC change that:
 anyone with the public key can use it, and only the private-key
 holder can decrypt.
 
+Ed25519 is also a public-key algorithm. It uses the private key to
+sign a message and the public key to verify that signature.
+
 RSA signatures are Week 7. ECDH key exchange is Week 6.
 
 Topics
@@ -20,6 +23,7 @@ Topics
 - Public key, private key, key pair
 - RSA key generation, encryption, decryption
 - ECC key generation, encryption, decryption
+- Ed25519 key generation, signing, verification
 - Why public keys can be shared
 
 Hands-on files
@@ -32,13 +36,19 @@ Hands-on files
                     and private keys as PEM files
 04_ECC_encrypt.c    Load those ECC key files, encrypt with the public
                     key, decrypt with the private key
+05_Ed25519_keygen.c Generate an Ed25519 key pair and save the public
+                    and private keys as PEM files
+06_Ed25519_sign.c   Load those Ed25519 key files, sign with the private
+                    key, verify with the public key
 
 Generated key files
 -------------------
-week5_rsa_public.pem     RSA public key. This file can be shared.
-week5_rsa_private.pem    RSA private key. This file must stay secret.
-week5_ecc_public.pem     ECC public key. This file can be shared.
-week5_ecc_private.pem    ECC private key. This file must stay secret.
+week5_rsa_public.pem         RSA public key. This file can be shared.
+week5_rsa_private.pem        RSA private key. This file must stay secret.
+week5_ecc_public.pem         ECC public key. This file can be shared.
+week5_ecc_private.pem        ECC private key. This file must stay secret.
+week5_ed25519_public.pem     Ed25519 public key. This file can be shared.
+week5_ed25519_private.pem    Ed25519 private key. This file must stay secret.
 
 Recap page
 ----------
@@ -54,6 +64,8 @@ make clean
 ./02_RSA_encrypt
 ./03_ECC_keygen
 ./04_ECC_encrypt
+./05_Ed25519_keygen
+./06_Ed25519_sign
 
 RSA in this demo
 ----------------
@@ -84,6 +96,22 @@ ECC in this demo
 - The plaintext is padded to a multiple of 16 bytes because AES-CBC
   needs whole blocks
 
+Ed25519 in this demo
+--------------------
+- Curve: Ed25519, key size 32 bytes
+- Private key: 32 secret bytes
+- Public key: 32 bytes
+- Signature: 64 bytes
+- Ed25519 signs and verifies. RSA and ECC in this week encrypt and decrypt.
+- 05_Ed25519_keygen saves:
+  week5_ed25519_public.pem and week5_ed25519_private.pem
+- 06_Ed25519_sign loads those files, signs with the private key, and
+  verifies with the public key
+- A changed signature byte must fail verify
+- Ed25519 signing is deterministic. After the key pair exists, sign
+  and verify do not need an RNG
+- Hash used inside Ed25519: SHA-512
+
 wolfSSL APIs
 ------------
 wc_InitRng(), wc_FreeRng()
@@ -95,18 +123,30 @@ wc_ecc_init(), wc_ecc_make_key(), wc_ecc_set_rng(), wc_ecc_size()
 wc_EccPublicKeyToDer(), wc_EccKeyToDer()
 wc_EccPublicKeyDecode(), wc_EccPrivateKeyDecode()
 wc_ecc_encrypt(), wc_ecc_decrypt(), wc_ecc_free()
+wc_ed25519_init(), wc_ed25519_make_key(), wc_ed25519_size()
+wc_Ed25519PublicKeyToDer(), wc_Ed25519KeyToDer()
+wc_Ed25519PublicKeyDecode(), wc_Ed25519PrivateKeyDecode()
+wc_ed25519_sign_msg(), wc_ed25519_verify_msg(), wc_ed25519_sig_size()
+wc_ed25519_free()
 
 Key reminders
 -------------
-- The public key encrypts. The private key decrypts.
+- For RSA and ECC, the public key encrypts and the private key decrypts.
+- For Ed25519, the private key signs and the public key verifies.
 - Sharing the public key does not reveal the private key.
 - Run 01_RSA_keygen first so the RSA PEM key files exist.
 - Run 03_ECC_keygen first so the ECC PEM key files exist.
+- Run 05_Ed25519_keygen first so the Ed25519 PEM key files exist.
 - Encrypt uses the public-key file. Decrypt uses the private-key file.
+- Sign uses the private-key file. Verify uses the public-key file.
 - RSA encrypt/decrypt is not the same as RSA sign/verify.
 - wc_RsaPublicEncrypt() and wc_RsaPrivateDecrypt() return a length on
   success, not 0.
 - wc_ecc_encrypt() and wc_ecc_decrypt() return 0 on success.
+- wc_ed25519_sign_msg() returns 0 on success.
+- wc_ed25519_verify_msg() returns 0 and writes 1 into res when the
+  signature is valid. A bad signature returns SIG_VERIFY_E.
 - This wolfSSL build needs --enable-keygen for wc_MakeRsaKey().
 - This wolfSSL build needs --enable-eccencrypt for wc_ecc_encrypt().
+- This wolfSSL build needs --enable-ed25519 for the Ed25519 APIs.
 - Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.
