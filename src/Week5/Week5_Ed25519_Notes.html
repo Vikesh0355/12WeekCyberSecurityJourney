@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 5 - Ed25519 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 5 — Ed25519 explained slowly</h1>
+  <p>A beginner page for Ed25519 key generation, signing, verification, and the Week 5 Ed25519 programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Ed25519</div>
+  <div class="tag">Sign</div>
+  <div class="tag">Verify</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    The main idea is: Ed25519 first makes a secret seed, hashes that seed,
+    and then builds a public point from the hashed secret.
+    The Week 5 recap is in
+    <a href="Week5_Asymmetric_Cryptography_Notes.html">Week5_Asymmetric_Cryptography_Notes.html</a>.
+    The ECC beginner page is
+    <a href="Week5_ECC_Notes.html">Week5_ECC_Notes.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from zero</a></li>
+      <li><a href="#keys">Part 2 — What an Ed25519 key pair is</a></li>
+      <li><a href="#generate">Part 3 — How the public and private keys are generated</a></li>
+      <li><a href="#clamp">Part 4 — Tiny clamping example</a></li>
+      <li><a href="#sign">Part 5 — How sign and verify work</a></li>
+      <li><a href="#demo">Part 6 — What the Week 5 programs do</a></li>
+      <li><a href="#api">Part 7 — APIs used by the Ed25519 programs</a></li>
+      <li><a href="#revision">Part 8 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from zero</h2>
+<p>
+RSA, ECC, and Ed25519 all use a public key and a private key.
+The public key can be shared. The private key must stay secret.
+</p>
+<p>
+The Week 5 job of each algorithm is different:
+</p>
+
+<table>
+<tr><th>Question</th><th>RSA in Week 5</th><th>ECC in Week 5</th><th>Ed25519 in Week 5</th></tr>
+<tr>
+<td>What does the owner publish?</td>
+<td>Public key <code>(n, e)</code></td>
+<td>Public point <code>Q</code></td>
+<td>Public point <code>A</code>, 32 bytes</td>
+</tr>
+<tr>
+<td>What does the owner keep secret?</td>
+<td>Private exponent <code>d</code> and the primes</td>
+<td>Secret number <code>d</code></td>
+<td>32-byte secret seed</td>
+</tr>
+<tr>
+<td>What does the Week 5 demo do?</td>
+<td>Encrypt a short message</td>
+<td>Encrypt a short message with ECIES</td>
+<td>Sign a message and verify the signature</td>
+</tr>
+</table>
+
+<div class="note">
+  Ed25519 is elliptic-curve cryptography. It uses an Edwards curve named
+  Ed25519. The Week 5 ECC demo uses a different curve, P-256, and uses that
+  curve for encryption. Ed25519 in this week is used for signatures.
+</div>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 2 — What an Ed25519 key pair is</h2>
+<p>
+Ed25519 uses a public curve. Everyone already knows the curve and one special
+starting point on that curve. That starting point is called <code>B</code>.
+It plays the same role as <code>G</code> in the ECC notes.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr><td>Curve</td><td>The public playing field. Week 5 uses Ed25519.</td></tr>
+<tr><td><code>B</code></td><td>A public starting point that everyone knows.</td></tr>
+<tr><td>Private seed</td><td>32 secret random bytes. Keep them hidden.</td></tr>
+<tr><td>Secret scalar <code>a</code></td><td>A secret number made from the seed by SHA-512 and clamping.</td></tr>
+<tr><td>Public key <code>A</code></td><td>A new point made from the secret scalar: <code>A = a * B</code>.</td></tr>
+</table>
+
+<pre>Private seed:  32 random bytes     secret
+Secret scalar: a                   secret, made from the seed
+Public key:    A = a * B           32 bytes, can be shared
+</pre>
+
+<p>
+Going from the seed to <code>A</code> is easy for the owner.
+Going from <code>A</code> back to the seed is hard.
+That is why <code>A</code> can be shared.
+</p>
+
+<h3>What wolfSSL stores</h3>
+<table>
+<tr><th>Item</th><th>Size</th><th>Meaning</th></tr>
+<tr><td>Stored private seed</td><td>32 bytes</td><td>The random bytes from the RNG. This is the private key in the PEM file.</td></tr>
+<tr><td>Public key</td><td>32 bytes</td><td>The compressed public point <code>A</code>.</td></tr>
+<tr><td>wolfSSL private buffer</td><td>64 bytes</td><td>32-byte seed followed by the 32-byte public key.</td></tr>
+<tr><td>Signature</td><td>64 bytes</td><td>Created later by the sign program. It is not part of key generation.</td></tr>
+</table>
+
+<div class="note">
+  The 32 random bytes are the stored private key.
+  They are not used directly as the multiplier.
+  Ed25519 first hashes those bytes with SHA-512, then uses the hashed result
+  to make the public key. That extra hash step is the main difference from
+  the P-256 keygen picture, where the secret number <code>d</code> is used
+  more directly as <code>Q = d * G</code>.
+</div>
+</section>
+
+<section id="generate" class="card">
+<h2>Part 3 — How the public and private keys are generated</h2>
+<p>
+RSA key generation picks two primes and builds <code>n</code>, <code>e</code>,
+and <code>d</code>.
+Ed25519 key generation follows a different recipe.
+<code>wc_ed25519_make_key()</code> performs these steps.
+</p>
+
+<ol>
+<li>The RNG produces 32 secret random bytes. Call this the private seed.</li>
+<li>SHA-512 hashes the 32-byte seed and produces 64 bytes.</li>
+<li>The first 32 hash bytes become the secret scalar, after a small bit cleanup called clamping.</li>
+<li>The last 32 hash bytes are kept as a secret prefix. Signing uses that prefix later. Key generation itself does not publish it.</li>
+<li>Compute the public point: <code>A = a * B</code>.</li>
+<li>Compress <code>A</code> into 32 public-key bytes.</li>
+<li>Store the 32-byte seed as the private key and the 32-byte point as the public key.</li>
+</ol>
+
+<pre>RNG
+  -> 32-byte private seed
+
+SHA-512(seed)
+  -> 64 hash bytes
+       first 32 bytes  -> clamp -> secret scalar a
+       last  32 bytes  -> secret prefix, used later when signing
+
+Public key A = a * B
+compress A -> 32-byte public key
+</pre>
+
+<h3>What clamping does</h3>
+<p>
+Clamping changes a few bits of the first 32 hash bytes:
+</p>
+<ul>
+<li>Clear the lowest 3 bits of the first byte.</li>
+<li>Clear the highest bit of the last byte.</li>
+<li>Set the second-highest bit of the last byte.</li>
+</ul>
+<p>
+wolfSSL does that with:
+</p>
+<pre>az[0]  &= 248;   /* clear the lowest 3 bits of the first byte */
+az[31] &= 63;    /* clear the top 2 bits of the last byte */
+az[31] |= 64;    /* set the second-highest bit of the last byte */
+</pre>
+<p>
+After clamping, the scalar is in the standard Ed25519 form.
+The public key is then made from that clamped scalar.
+</p>
+
+<h3>Why SHA-512 is used</h3>
+<p>
+SHA-512 turns the 32-byte seed into 64 bytes.
+That gives Ed25519 two secret 32-byte values from one seed:
+the scalar used to make the public key, and the prefix used later to make
+the signing nonce.
+The same seed always produces the same public key.
+</p>
+
+<h3>How this compares with RSA and ECC</h3>
+<table>
+<tr><th>Step</th><th>RSA-2048</th><th>ECC P-256</th><th>Ed25519</th></tr>
+<tr>
+<td>Start with</td>
+<td>Two secret primes</td>
+<td>One secret number <code>d</code></td>
+<td>32 secret random bytes</td>
+</tr>
+<tr>
+<td>Secret working value</td>
+<td>Private exponent <code>d</code></td>
+<td>The same secret number <code>d</code></td>
+<td>Clamped SHA-512 output <code>a</code></td>
+</tr>
+<tr>
+<td>Public value</td>
+<td><code>n = p * q</code> and <code>e</code></td>
+<td><code>Q = d * G</code></td>
+<td><code>A = a * B</code></td>
+</tr>
+<tr>
+<td>Hard problem</td>
+<td>Factor <code>n</code></td>
+<td>Find <code>d</code> from <code>Q</code></td>
+<td>Find the seed or <code>a</code> from <code>A</code></td>
+</tr>
+</table>
+
+<div class="note">
+  A full tiny Ed25519 example with small decimal numbers, like the RSA
+  <code>p = 61</code>, <code>q = 53</code> demo, is not practical here.
+  SHA-512 always outputs 64 bytes, and the real curve math is large.
+  The clamping example in the next part is the small arithmetic you can
+  follow by hand.
+</div>
+</section>
+
+<section id="clamp" class="card">
+<h2>Part 4 — Tiny clamping example</h2>
+<p>
+This uses the same clamp rules with one byte at a time.
+Real Ed25519 clamps a 32-byte hash half.
+</p>
+
+<h3>First byte: clear the lowest 3 bits</h3>
+<p>
+<code>248</code> is binary <code>11111000</code>.
+AND with 248 keeps the top 5 bits and clears the bottom 3 bits.
+</p>
+<pre>hash first byte     = 183 = 10110111
+248                 =       11111000
+183 AND 248         = 176 = 10110000
+</pre>
+<p>
+The lowest 3 bits changed from <code>111</code> to <code>000</code>.
+</p>
+
+<h3>Last byte: clear the top bit and set the next bit</h3>
+<pre>hash last byte      = 172 = 10101100
+AND 63              =  44 = 00101100   /* top 2 bits cleared */
+OR  64              = 108 = 01101100   /* second-highest bit set */
+</pre>
+<p>
+After this cleanup, that last byte is <code>108</code> instead of
+<code>172</code>.
+The real algorithm does the same bit work on the first 32 SHA-512 bytes,
+then uses those 32 bytes as the secret scalar <code>a</code>.
+</p>
+</section>
+
+<section id="sign" class="card">
+<h2>Part 5 — How sign and verify work</h2>
+<p>
+Key generation only creates the key pair.
+<code>06_Ed25519_sign.c</code> later uses that pair.
+</p>
+
+<h3>Sign with the private key</h3>
+<p>
+Ed25519 signing is deterministic. The same private key and the same message
+always produce the same signature. After the key pair exists, signing does
+not need new random bytes.
+</p>
+<pre>1. Hash the private seed again with SHA-512.
+2. Clamp the first 32 bytes to recover the secret scalar a.
+3. Use the last 32 hash bytes, plus the message, to make a secret nonce r.
+4. Compute point R = r * B.
+5. Hash R, the public key, and the message.
+6. Compute S from r, that hash, and a.
+7. Signature = R bytes followed by S bytes. That is 64 bytes.
+</pre>
+
+<h3>Verify with the public key</h3>
+<pre>1. Read the 64-byte signature.
+2. Read the 32-byte public key A.
+3. Check that the signature matches the message and A.
+4. If the message, signature, or public key was changed, verify fails.
+</pre>
+
+<div class="note">
+  Anyone with the public key can verify.
+  Only the private-key holder can create a valid signature.
+  A changed signature byte makes wolfSSL return <code>SIG_VERIFY_E</code>.
+</div>
+
+<h3>RSA encrypt and Ed25519 sign</h3>
+<table>
+<tr><th>Item</th><th>RSA in Week 5</th><th>Ed25519</th></tr>
+<tr><td>Private key job</td><td>Decrypt</td><td>Sign</td></tr>
+<tr><td>Public key job</td><td>Encrypt</td><td>Verify</td></tr>
+<tr><td>Output</td><td>Ciphertext</td><td>64-byte signature</td></tr>
+<tr><td>Does the message stay hidden?</td><td>Yes</td><td>No. The message can stay in the clear. The signature proves who signed it.</td></tr>
+</table>
+</section>
+
+<section id="demo" class="card">
+<h2>Part 6 — What the Week 5 programs do</h2>
+
+<h3><code>05_Ed25519_keygen.c</code></h3>
+<pre>wc_InitRng()
+wc_ed25519_init()
+wc_ed25519_make_key()
+    inside: random seed -> SHA-512 -> clamp -> A = a * B
+save week5_ed25519_public.pem
+save week5_ed25519_private.pem
+</pre>
+
+<table>
+<tr><th>File</th><th>Who may have it</th></tr>
+<tr><td><code>week5_ed25519_public.pem</code></td><td>Anyone. Verify needs this.</td></tr>
+<tr><td><code>week5_ed25519_private.pem</code></td><td>Only the signer. Sign needs this.</td></tr>
+</table>
+
+<h3><code>06_Ed25519_sign.c</code></h3>
+<pre>load private key
+wc_ed25519_sign_msg()
+load public key
+wc_ed25519_verify_msg()
+change one signature byte
+verify again and expect rejection
+</pre>
+
+<p>
+The public PEM file starts with <code>BEGIN PUBLIC KEY</code>.
+The private PEM file starts with <code>BEGIN EDDSA PRIVATE KEY</code>.
+</p>
+</section>
+
+<section id="api" class="card">
+<h2>Part 7 — APIs used by the Ed25519 programs</h2>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the random number generator used for key generation.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_init()</code></td><td>Prepare an empty Ed25519 key object.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_make_key()</code></td><td>Create the 32-byte seed and the 32-byte public key.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_size()</code></td><td>Return the private-key size. Ed25519 returns 32.</td><td>positive size</td></tr>
+<tr><td><code>wc_Ed25519PublicKeyToDer()</code></td><td>Export the public key as DER bytes.</td><td>DER length</td></tr>
+<tr><td><code>wc_Ed25519KeyToDer()</code></td><td>Export the private key as DER bytes, including the public key.</td><td>DER length</td></tr>
+<tr><td><code>wc_DerToPem()</code></td><td>Turn DER into a PEM file.</td><td>PEM length</td></tr>
+<tr><td><code>wc_PemToDer()</code></td><td>Turn a PEM file back into DER.</td><td>0</td></tr>
+<tr><td><code>wc_Ed25519PublicKeyDecode()</code></td><td>Load the public key from DER.</td><td>0</td></tr>
+<tr><td><code>wc_Ed25519PrivateKeyDecode()</code></td><td>Load the private key from DER.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_sign_msg()</code></td><td>Sign a message with the private key.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_verify_msg()</code></td><td>Verify a signature with the public key.</td><td>0 if valid</td></tr>
+<tr><td><code>wc_ed25519_sig_size()</code></td><td>Return the signature size. Ed25519 returns 64.</td><td>positive size</td></tr>
+<tr><td><code>wc_ed25519_free()</code></td><td>Release the Ed25519 key object.</td><td>—</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_ed25519_make_key()</code> hides SHA-512, clamping, and the curve
+  multiply. Your C file only asks for a new key pair.
+  This wolfSSL build needs <code>--enable-ed25519</code>.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 8 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What is an Ed25519 private key?</td>
+<td>32 secret random bytes, called the seed.</td>
+</tr>
+<tr>
+<td>What is an Ed25519 public key?</td>
+<td>A 32-byte curve point <code>A = a * B</code>.</td>
+</tr>
+<tr>
+<td>Is the random seed used directly as the multiplier?</td>
+<td>No. SHA-512 hashes the seed first. The first 32 hash bytes are clamped to make <code>a</code>.</td>
+</tr>
+<tr>
+<td>Why can the public key be shared?</td>
+<td>Finding the seed or <code>a</code> from <code>A</code> is hard.</td>
+</tr>
+<tr>
+<td>What is clamping?</td>
+<td>A small bit cleanup of the hashed seed before the scalar is used.</td>
+</tr>
+<tr>
+<td>What does the private key do in Week 5?</td>
+<td>It signs a message.</td>
+</tr>
+<tr>
+<td>What does the public key do in Week 5?</td>
+<td>It verifies the signature.</td>
+</tr>
+<tr>
+<td>How large is an Ed25519 signature?</td>
+<td>64 bytes.</td>
+</tr>
+<tr>
+<td>Does signing need an RNG after the key pair exists?</td>
+<td>No. Ed25519 signing is deterministic. Key generation still needs random bytes.</td>
+</tr>
+<tr>
+<td>Which files does keygen save?</td>
+<td><code>week5_ed25519_public.pem</code> and <code>week5_ed25519_private.pem</code>.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  32-byte secret seed → SHA-512 → clamp to make scalar <code>a</code> →
+  public key <code>A = a * B</code> → save PEM files →
+  private key signs → public key verifies → private key stays secret.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 5 Ed25519 Notes • Beginner explanation of key generation, sign, and verify
+</footer>
+
+</body>
+</html>

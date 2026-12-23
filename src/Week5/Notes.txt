@@ -53,7 +53,8 @@ week5_ed25519_private.pem    Ed25519 private key. This file must stay secret.
 Recap page
 ----------
 Week5_Asymmetric_Cryptography_Notes.html
-Week5_ECC_Notes.html   Beginner ECC explanation: keys, shared secret, ECIES
+Week5_ECC_Notes.html       Beginner ECC explanation: keys, shared secret, ECIES
+Week5_Ed25519_Notes.html   Beginner Ed25519 explanation: key generation, sign, verify
 
 Build
 -----
@@ -99,7 +100,9 @@ ECC in this demo
 Ed25519 in this demo
 --------------------
 - Curve: Ed25519, key size 32 bytes
-- Private key: 32 secret bytes
+- Private key: 32 secret random bytes, called the seed
+- Key generation: SHA-512(seed), clamp the first 32 hash bytes to make
+  scalar a, then public key A = a * B
 - Public key: 32 bytes
 - Signature: 64 bytes
 - Ed25519 signs and verifies. RSA and ECC in this week encrypt and decrypt.

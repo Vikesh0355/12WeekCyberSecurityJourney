@@ -122,6 +122,7 @@ footer {
       <li><a href="#ecc">Part 4 — ECC theory and APIs</a></li>
       <li><a href="Week5_ECC_Notes.html">Beginner ECC page — keys, shared secret, ECIES</a></li>
       <li><a href="#ed25519">Part 5 — Ed25519 theory and APIs</a></li>
+      <li><a href="Week5_Ed25519_Notes.html">Beginner Ed25519 page — key generation, sign, verify</a></li>
       <li><a href="#hands-on">Part 6 — Hands-on C work recap</a></li>
       <li><a href="#revision">Part 7 — Quick revision</a></li>
     </ol>
@@ -434,6 +435,8 @@ Decrypt:
 Ed25519 is an Edwards-curve signature algorithm. The private key signs a
 message. The public key checks that signature. Anyone with the public key can
 verify. Only the private-key holder can create a valid signature.
+A slower beginner explanation, including key generation, is in
+<a href="Week5_Ed25519_Notes.html">Week5_Ed25519_Notes.html</a>.
 </p>
 
 <h3>Ed25519 key pair</h3>
@@ -449,6 +452,26 @@ verify. Only the private-key holder can create a valid signature.
 Has private key                        Has public key
 Signs the message  ----------------->  Checks the signature
 </pre>
+
+<h3>How the public and private keys are derived</h3>
+<ol>
+<li>The RNG produces 32 secret random bytes. This is the private seed.</li>
+<li>SHA-512 hashes the seed and produces 64 bytes.</li>
+<li>The first 32 hash bytes are clamped. Clamping clears a few bits and sets one bit. The result is the secret scalar <code>a</code>.</li>
+<li>The public key is the curve point <code>A = a * B</code>, stored as 32 bytes.</li>
+<li>The last 32 hash bytes stay secret and are used later when signing.</li>
+</ol>
+<pre>private seed  = 32 random bytes
+SHA-512(seed) = 64 bytes
+a             = clamp(first 32 hash bytes)
+A             = a * B
+public key    = 32-byte compressed A
+</pre>
+<p>
+<code>wc_ed25519_make_key()</code> performs these steps.
+The stored private key is the 32-byte seed. The seed is hashed before it is
+used to make the public key.
+</p>
 
 <h3>RSA / ECC encrypt and Ed25519 sign</h3>
 <table>
