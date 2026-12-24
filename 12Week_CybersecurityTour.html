@@ -13,6 +13,8 @@
       --muted: #b7c0ea;
       --accent: #7aa2ff;
       --accent-2: #8ef0c9;
+      --extra: #f5c16c;
+      --next: #9ad0ff;
       --border: #2a376b;
       --shadow: 0 10px 30px rgba(0,0,0,0.25);
     }
@@ -68,6 +70,12 @@
       margin-bottom: 10px;
     }
 
+    h4 {
+      color: #ffffff;
+      margin: 16px 0 8px;
+      font-size: 1rem;
+    }
+
     p {
       color: var(--muted);
       margin: 0 0 12px;
@@ -77,7 +85,8 @@
     .schedule,
     .success,
     .capstone,
-    .phase {
+    .phase,
+    .review {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -114,6 +123,60 @@
       font-size: 0.9rem;
     }
 
+    .status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin: 0 0 12px;
+    }
+
+    .status-done {
+      background: rgba(142, 240, 201, 0.15);
+      color: var(--accent-2);
+      border: 1px solid rgba(142, 240, 201, 0.4);
+    }
+
+    .status-extra {
+      background: rgba(245, 193, 108, 0.15);
+      color: var(--extra);
+      border: 1px solid rgba(245, 193, 108, 0.4);
+    }
+
+    .status-next {
+      background: rgba(154, 208, 255, 0.12);
+      color: var(--next);
+      border: 1px solid rgba(154, 208, 255, 0.35);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 8px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px;
+      text-align: left;
+      vertical-align: top;
+      color: var(--text);
+    }
+
+    th {
+      background: #18234a;
+      color: var(--accent-2);
+    }
+
+    td.muted, .small-note {
+      color: var(--muted);
+    }
+
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -123,6 +186,14 @@
     .small-note {
       font-size: 0.95rem;
       color: var(--muted);
+    }
+
+    a {
+      color: var(--accent);
+    }
+
+    code {
+      color: #ffffff;
     }
 
     footer {
@@ -143,7 +214,8 @@
       .success,
       .capstone,
       .phase,
-      .week {
+      .week,
+      .review {
         padding: 18px;
       }
 
@@ -160,6 +232,10 @@
       <p>
         A structured 12-week roadmap to build strong foundations in cryptography,
         public key infrastructure, TLS, and practical wolfSSL/wolfCrypt usage.
+      </p>
+      <p>
+        This page shows what each week covers, the Week 1 to Week 5 review,
+        and the extra work already completed.
       </p>
     </header>
 
@@ -178,13 +254,149 @@
       </div>
     </section>
 
+    <section class="review">
+      <h2>Progress map</h2>
+      <p>
+        Weeks 1 to 5 are complete and on track. Each of those weeks also
+        includes extra hands-on work and recap notes. Week 6 has started with
+        classic Diffie-Hellman theory and the C demo. Weeks 7 to 12 are still ahead.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>Week</th>
+            <th>Main job</th>
+            <th>Status</th>
+          </tr>
+          <tr>
+            <td>Week 1</td>
+            <td>Hash functions</td>
+            <td>Complete. Extra recap notes</td>
+          </tr>
+          <tr>
+            <td>Week 2</td>
+            <td>Symmetric encryption</td>
+            <td>Complete. Extra CTR file demo and recap notes</td>
+          </tr>
+          <tr>
+            <td>Week 3</td>
+            <td>Message authentication</td>
+            <td>Complete. Extra file HMAC, tamper checks, and recap notes</td>
+          </tr>
+          <tr>
+            <td>Week 4</td>
+            <td>Authenticated encryption</td>
+            <td>Complete. Extra AES-CCM, tamper checks, and recap notes</td>
+          </tr>
+          <tr>
+            <td>Week 5</td>
+            <td>Asymmetric cryptography</td>
+            <td>Complete. Extra Ed25519 preview and extra recap pages</td>
+          </tr>
+          <tr>
+            <td>Week 6</td>
+            <td>Key exchange: DH, ECDH, X25519</td>
+            <td>In progress. Classic DH theory and C demo started</td>
+          </tr>
+          <tr>
+            <td>Week 7</td>
+            <td>Digital signatures: RSA, ECDSA, EdDSA / Ed25519</td>
+            <td>Planned. Ed25519 was previewed in Week 5</td>
+          </tr>
+          <tr>
+            <td>Week 8</td>
+            <td>Certificates and PKI</td>
+            <td>Planned</td>
+          </tr>
+          <tr>
+            <td>Week 9</td>
+            <td>TLS 1.2</td>
+            <td>Planned</td>
+          </tr>
+          <tr>
+            <td>Week 10</td>
+            <td>TLS 1.3</td>
+            <td>Planned</td>
+          </tr>
+          <tr>
+            <td>Week 11</td>
+            <td>wolfCrypt APIs</td>
+            <td>Planned. Many wolfCrypt APIs were already used in Weeks 1-5</td>
+          </tr>
+          <tr>
+            <td>Week 12</td>
+            <td>wolfSSL TLS client and server</td>
+            <td>Planned</td>
+          </tr>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>Week</th>
+            <th>Job in one line</th>
+          </tr>
+          <tr>
+            <td>1 Hash</td>
+            <td>Detect change. A hash cannot hide a message and cannot be reversed.</td>
+          </tr>
+          <tr>
+            <td>2 Encrypt</td>
+            <td>Hide data with one shared secret key. Encryption alone does not prove the data is unchanged.</td>
+          </tr>
+          <tr>
+            <td>3 MAC</td>
+            <td>Authenticate readable data with a secret key. HMAC, GMAC, and CMAC create a tag.</td>
+          </tr>
+          <tr>
+            <td>4 AEAD</td>
+            <td>Hide and authenticate in one step. Decrypt only if the tag is valid.</td>
+          </tr>
+          <tr>
+            <td>5 Public key</td>
+            <td>Use a public/private key pair. RSA and ECC encrypt. Private keys stay secret.</td>
+          </tr>
+          <tr>
+            <td>6 Key exchange</td>
+            <td>Both sides compute the same secret. The secret itself is never sent.</td>
+          </tr>
+          <tr>
+            <td>7 Signatures</td>
+            <td>Prove who signed a message and that the message was not changed.</td>
+          </tr>
+          <tr>
+            <td>8 PKI</td>
+            <td>Certificates bind a public key to an identity and create a trust chain.</td>
+          </tr>
+          <tr>
+            <td>9 TLS 1.2</td>
+            <td>Follow the handshake messages that start a secure session.</td>
+          </tr>
+          <tr>
+            <td>10 TLS 1.3</td>
+            <td>Compare the newer handshake, key schedule, and forward secrecy.</td>
+          </tr>
+          <tr>
+            <td>11 wolfCrypt</td>
+            <td>Use the C crypto APIs as one toolkit.</td>
+          </tr>
+          <tr>
+            <td>12 wolfSSL</td>
+            <td>Build a TLS client and server and check certificates.</td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
     <section class="phase">
       <h2>Phase 1: Cryptographic Foundations (Weeks 1-4)</h2>
 
       <div class="week">
         <h3>Week 1: Hash Functions</h3>
+        <div class="status status-done">Complete and on track</div>
+        <p><strong>Job:</strong> Learn that a hash fingerprints data. Change one byte and the hash changes.</p>
         <p><strong>Topics:</strong> What is cryptography? Security goals: confidentiality, integrity, authentication, non-repudiation.</p>
-        <p><strong>Hash Functions:</strong></p>
+        <p><strong>Hash functions:</strong></p>
         <ul>
           <li>SHA-1 (historical)</li>
           <li>SHA-256</li>
@@ -198,17 +410,33 @@
           <li>Preimage resistance</li>
           <li>Avalanche effect</li>
         </ul>
-        <p><strong>Hands-on:</strong></p>
+        <p><strong>Original hands-on:</strong></p>
         <ul>
           <li>Implement SHA256("hello")</li>
           <li>Hash a file</li>
           <li>Compare hashes of modified files</li>
+        </ul>
+        <h4>Completed hands-on</h4>
+        <ul>
+          <li><a href="src/Week1/01_SHA256_hello.c"><code>01_SHA256_hello.c</code></a> — SHA-256 of <code>hello</code></li>
+          <li><a href="src/Week1/02_SHA256_file.c"><code>02_SHA256_file.c</code></a> — hash a file in chunks</li>
+          <li><a href="src/Week1/03_SHA256_compare.c"><code>03_SHA256_compare.c</code></a> — change one byte and compare hashes</li>
+          <li><a href="src/Week1/04_SHA384_hello.c"><code>04_SHA384_hello.c</code></a> — SHA-384</li>
+          <li><a href="src/Week1/05_SHA512_hello.c"><code>05_SHA512_hello.c</code></a> — SHA-512</li>
+          <li><a href="src/Week1/06_SHA1_hello.c"><code>06_SHA1_hello.c</code></a> — SHA-1, kept as a historical demo</li>
+        </ul>
+        <h4>Extra work added</h4>
+        <ul>
+          <li>Week 1 recap page: <a href="src/Week1/Week1_HashFunction.html"><code>Week1_HashFunction.html</code></a></li>
+          <li>SHA-1, SHA-384, and SHA-512 C demos, beyond the original SHA-256 hands-on list</li>
         </ul>
         <p><strong>Outcome:</strong> Explain why hashes cannot be reversed and why hashes detect modification.</p>
       </div>
 
       <div class="week">
         <h3>Week 2: Symmetric Encryption</h3>
+        <div class="status status-done">Complete and on track</div>
+        <p><strong>Job:</strong> Hide data with one shared secret key. The same key encrypts and decrypts.</p>
         <p><strong>Topics:</strong> Plaintext, ciphertext, encryption, decryption, secret keys.</p>
         <p><strong>Algorithms:</strong></p>
         <ul>
@@ -221,17 +449,32 @@
           <li>CBC</li>
           <li>CTR</li>
         </ul>
-        <p><strong>Hands-on:</strong></p>
+        <p><strong>Original hands-on:</strong></p>
         <ul>
           <li>Implement AES encrypt</li>
           <li>Implement AES decrypt</li>
           <li>Encrypt files</li>
+        </ul>
+        <h4>Completed hands-on</h4>
+        <ul>
+          <li><a href="src/Week2/01_AES_ECB.c"><code>01_AES_ECB.c</code></a> — AES-128 ECB, including why ECB is unsafe</li>
+          <li><a href="src/Week2/02_AES_CBC.c"><code>02_AES_CBC.c</code></a> — AES-128 CBC</li>
+          <li><a href="src/Week2/03_AES_CTR.c"><code>03_AES_CTR.c</code></a> — AES-128 CTR</li>
+          <li><a href="src/Week2/04_ChaCha20.c"><code>04_ChaCha20.c</code></a> — ChaCha20 stream cipher</li>
+          <li><a href="src/Week2/05_AES_CBC_file.c"><code>05_AES_CBC_file.c</code></a> — CBC file encrypt/decrypt with PKCS#7 padding</li>
+        </ul>
+        <h4>Extra work added</h4>
+        <ul>
+          <li><a href="src/Week2/06_AES_CTR_file.c"><code>06_AES_CTR_file.c</code></a> — CTR file encrypt/decrypt</li>
+          <li>Week 2 recap page: <a href="src/Week2/Week2_Symmetric_Encryption_Combined_Notes.html"><code>Week2_Symmetric_Encryption_Combined_Notes.html</code></a></li>
         </ul>
         <p><strong>Outcome:</strong> Explain why key sharing is difficult and the difference between hashing and encryption.</p>
       </div>
 
       <div class="week">
         <h3>Week 3: Message Authentication</h3>
+        <div class="status status-done">Complete and on track</div>
+        <p><strong>Job:</strong> Prove that readable data came from someone who knows the secret key, and that the data was not changed.</p>
         <p><strong>Topics:</strong> Integrity and authentication.</p>
         <p><strong>Algorithms:</strong></p>
         <ul>
@@ -239,16 +482,30 @@
           <li>GMAC</li>
           <li>CMAC</li>
         </ul>
-        <p><strong>Hands-on:</strong></p>
+        <p><strong>Original hands-on:</strong></p>
         <ul>
           <li>HMAC generation</li>
           <li>HMAC verification</li>
+        </ul>
+        <h4>Completed hands-on</h4>
+        <ul>
+          <li><a href="src/Week3/01_HMAC_SHA256.c"><code>01_HMAC_SHA256.c</code></a> — HMAC generate and verify</li>
+          <li><a href="src/Week3/02_GMAC.c"><code>02_GMAC.c</code></a> — GMAC generate and verify</li>
+          <li><a href="src/Week3/03_CMAC.c"><code>03_CMAC.c</code></a> — CMAC generate and verify</li>
+        </ul>
+        <h4>Extra work added</h4>
+        <ul>
+          <li>Tamper checks that reject a changed HMAC, GMAC, or CMAC message</li>
+          <li><a href="src/Week3/04_HMAC_SHA256_file.c"><code>04_HMAC_SHA256_file.c</code></a> — store and verify a file HMAC tag</li>
+          <li>Week 3 recap page: <a href="src/Week3/Week3_Message_Authentication_Notes.html"><code>Week3_Message_Authentication_Notes.html</code></a></li>
         </ul>
         <p><strong>Outcome:</strong> Explain why encryption alone is insufficient and the difference between a hash and an HMAC.</p>
       </div>
 
       <div class="week">
         <h3>Week 4: Authenticated Encryption</h3>
+        <div class="status status-done">Complete and on track</div>
+        <p><strong>Job:</strong> Hide a message and create a tag in one step. Decrypt only if the tag is valid.</p>
         <p><strong>Topics:</strong> Confidentiality, integrity, authentication.</p>
         <p><strong>Algorithms:</strong></p>
         <ul>
@@ -261,7 +518,20 @@
           <li>Nonce</li>
           <li>Replay attacks</li>
         </ul>
-        <p><strong>Hands-on:</strong> Encrypt and authenticate data.</p>
+        <p><strong>Original hands-on:</strong> Encrypt and authenticate data.</p>
+        <h4>Completed hands-on</h4>
+        <ul>
+          <li><a href="src/Week4/01_AES_GCM.c"><code>01_AES_GCM.c</code></a> — AES-GCM encrypt and decrypt</li>
+          <li><a href="src/Week4/03_ChaCha20_Poly1305.c"><code>03_ChaCha20_Poly1305.c</code></a> — ChaCha20-Poly1305 encrypt and decrypt</li>
+        </ul>
+        <h4>Extra work added</h4>
+        <ul>
+          <li><a href="src/Week4/02_AES_CCM.c"><code>02_AES_CCM.c</code></a> — AES-CCM, common in embedded and wireless systems</li>
+          <li>Tamper checks that reject a changed ciphertext or tag</li>
+          <li>AAD, nonce reuse, and replay notes in <a href="src/Week4/Notes.txt"><code>Notes.txt</code></a></li>
+          <li>ChaCha20 vs ChaCha20-Poly1305 page: <a href="src/Week4/chacha20_explanation.html"><code>chacha20_explanation.html</code></a></li>
+          <li>Week 4 recap page: <a href="src/Week4/Week4_Authenticated_Encryption_Notes.html"><code>Week4_Authenticated_Encryption_Notes.html</code></a></li>
+        </ul>
         <p><strong>Outcome:</strong> Understand why modern TLS prefers AEAD ciphers.</p>
       </div>
     </section>
@@ -271,6 +541,8 @@
 
       <div class="week">
         <h3>Week 5: Asymmetric Cryptography</h3>
+        <div class="status status-done">Complete and on track</div>
+        <p><strong>Job:</strong> Use a public key and a private key. Share the public key. Keep the private key secret.</p>
         <p><strong>Topics:</strong> Public key, private key, key pair.</p>
         <p><strong>Algorithms:</strong></p>
         <ul>
@@ -283,24 +555,69 @@
           <li>Encryption</li>
           <li>Decryption</li>
         </ul>
-        <p><strong>Hands-on:</strong></p>
+        <p><strong>Original hands-on:</strong></p>
         <ul>
           <li>Generate RSA keys</li>
           <li>Encrypt messages</li>
           <li>Decrypt messages</li>
         </ul>
+        <h4>Completed hands-on</h4>
+        <ul>
+          <li><a href="src/Week5/01_RSA_keygen.c"><code>01_RSA_keygen.c</code></a> — generate RSA-2048 and save PEM keys</li>
+          <li><a href="src/Week5/02_RSA_encrypt.c"><code>02_RSA_encrypt.c</code></a> — public encrypt, private decrypt</li>
+          <li><a href="src/Week5/03_ECC_keygen.c"><code>03_ECC_keygen.c</code></a> — ECC P-256 key generation</li>
+          <li><a href="src/Week5/04_ECC_encrypt.c"><code>04_ECC_encrypt.c</code></a> — ECC encrypt/decrypt with ECIES</li>
+        </ul>
+        <h4>Extra work added</h4>
+        <ul>
+          <li>wolfSSL rebuilt with <code>--enable-ed25519</code> and <code>--enable-curve25519</code></li>
+          <li><a href="src/Week5/05_Ed25519_keygen.c"><code>05_Ed25519_keygen.c</code></a> — Ed25519 key generation</li>
+          <li><a href="src/Week5/06_Ed25519_sign.c"><code>06_Ed25519_sign.c</code></a> — Ed25519 sign, verify, and tamper reject</li>
+          <li>Recap pages: <a href="src/Week5/Week5_Asymmetric_Cryptography_Notes.html"><code>Week5_Asymmetric_Cryptography_Notes.html</code></a>, <a href="src/Week5/Week5_ECC_Notes.html"><code>Week5_ECC_Notes.html</code></a>, and <a href="src/Week5/Week5_Ed25519_Notes.html"><code>Week5_Ed25519_Notes.html</code></a></li>
+        </ul>
+        <div class="status status-extra">Extra signature preview</div>
+        <p>
+          Ed25519 is an EdDSA signature algorithm. The original Week 5 plan
+          stopped at encryption and decryption. Ed25519 was added because it
+          is an important ECC algorithm. The full signature week is still Week 7,
+          where RSA signatures, ECDSA, and EdDSA / Ed25519 belong together.
+        </p>
+        <p>
+          ECDSA was not implemented in Week 5. Week 5 used P-256 for key
+          generation and ECIES encryption. ECDSA is the P-256 signature
+          algorithm and remains a Week 7 topic.
+        </p>
         <p><strong>Outcome:</strong> Explain why public keys can be shared and why private keys must remain secret.</p>
       </div>
 
       <div class="week">
         <h3>Week 6: Key Exchange</h3>
-        <p><strong>Topics:</strong> Diffie-Hellman and ECDH.</p>
+        <div class="status status-next">In progress</div>
+        <p><strong>Job:</strong> Let two parties compute the same secret without sending the secret itself.</p>
+        <p><strong>Topics:</strong> Diffie-Hellman, ECDH, and X25519.</p>
+        <p><strong>Study order:</strong> classic Diffie-Hellman first, then ECDH, then X25519.</p>
+        <p><strong>Algorithms:</strong></p>
+        <ul>
+          <li>Classic Diffie-Hellman</li>
+          <li>ECDH on P-256</li>
+          <li>X25519 / Curve25519, the key-exchange partner of Ed25519</li>
+        </ul>
         <p><strong>Concepts:</strong></p>
         <ul>
           <li>Shared secrets</li>
           <li>Forward secrecy</li>
         </ul>
-        <p><strong>Hands-on:</strong> Create a shared secret between two parties.</p>
+        <h4>Started</h4>
+        <ul>
+          <li>Classic DH theory page: <a href="src/Week6/Week6_DH_Notes.html"><code>Week6_DH_Notes.html</code></a></li>
+          <li>Classic DH C demo: <a href="src/Week6/01_DH_agree.c"><code>01_DH_agree.c</code></a></li>
+          <li>Week 6 notes: <a href="src/Week6/Notes.txt"><code>src/Week6/Notes.txt</code></a></li>
+        </ul>
+        <p><strong>Hands-on:</strong> Create a shared secret between two parties. The secret is computed on both sides and is never sent.</p>
+        <p>
+          wolfSSL on this machine already includes DH, and it is also built with
+          <code>--enable-curve25519</code>, so X25519 demos can be added later.
+        </p>
         <p><strong>Outcome:</strong> Understand how TLS establishes session keys.</p>
       </div>
     </section>
@@ -310,27 +627,62 @@
 
       <div class="week">
         <h3>Week 7: Digital Signatures</h3>
+        <div class="status status-next">Planned</div>
+        <p><strong>Job:</strong> Prove who signed a message, and that the message was not changed.</p>
+        <p>
+          This is the signature week. Encryption hides a message.
+          A signature proves who signed it and that it was not changed.
+        </p>
         <p><strong>Algorithms:</strong></p>
         <ul>
           <li>RSA signatures</li>
-          <li>ECDSA</li>
+          <li>ECDSA on P-256</li>
+          <li>EdDSA / Ed25519, reviewed from the Week 5 preview</li>
         </ul>
         <p><strong>Concepts:</strong></p>
         <ul>
           <li>Signing</li>
           <li>Verification</li>
           <li>Non-repudiation</li>
+          <li>Difference between encryption and signatures</li>
         </ul>
         <p><strong>Hands-on:</strong></p>
         <ul>
           <li>Sign a message</li>
           <li>Verify a signature</li>
+          <li>Reject a changed message or signature</li>
         </ul>
+        <div class="table-wrap">
+          <table>
+            <tr>
+              <th>Family</th>
+              <th>Encrypt / key exchange</th>
+              <th>Signature</th>
+            </tr>
+            <tr>
+              <td>RSA</td>
+              <td>Week 5 RSA encrypt/decrypt</td>
+              <td>Week 7 RSA signatures</td>
+            </tr>
+            <tr>
+              <td>ECC P-256</td>
+              <td>Week 5 ECIES, Week 6 ECDH</td>
+              <td>Week 7 ECDSA</td>
+            </tr>
+            <tr>
+              <td>Curve25519 family</td>
+              <td>Week 6 X25519</td>
+              <td>Week 5 preview, Week 7 EdDSA / Ed25519</td>
+            </tr>
+          </table>
+        </div>
         <p><strong>Outcome:</strong> Explain why signatures prove authenticity and the difference between encryption and signatures.</p>
       </div>
 
       <div class="week">
         <h3>Week 8: Certificates and PKI</h3>
+        <div class="status status-next">Planned</div>
+        <p><strong>Job:</strong> Bind a public key to an identity, then trust that binding through a certificate chain.</p>
         <p><strong>Topics:</strong></p>
         <ul>
           <li>X.509 certificates</li>
@@ -355,6 +707,8 @@
 
       <div class="week">
         <h3>Week 9: TLS 1.2</h3>
+        <div class="status status-next">Planned</div>
+        <p><strong>Job:</strong> Follow every handshake message that starts a TLS 1.2 session.</p>
         <p><strong>Topics:</strong> TLS architecture and handshake process.</p>
         <p><strong>Learn:</strong></p>
         <ul>
@@ -374,6 +728,8 @@
 
       <div class="week">
         <h3>Week 10: TLS 1.3</h3>
+        <div class="status status-next">Planned</div>
+        <p><strong>Job:</strong> Learn how TLS 1.3 shortens the handshake and protects forward secrecy.</p>
         <p><strong>Topics:</strong> TLS 1.3 architecture, cipher suites, forward secrecy.</p>
         <p><strong>Learn:</strong></p>
         <ul>
@@ -390,6 +746,13 @@
 
       <div class="week">
         <h3>Week 11: wolfCrypt</h3>
+        <div class="status status-next">Planned</div>
+        <p><strong>Job:</strong> Use wolfCrypt as one toolkit, after the earlier weeks already called many of these APIs.</p>
+        <p>
+          Weeks 1 to 5 already used wolfCrypt for hashes, AES, HMAC, RSA,
+          ECC, and Ed25519. Week 11 gathers those APIs into one toolkit week
+          and adds the remaining signature and key-exchange APIs.
+        </p>
         <p><strong>Study:</strong></p>
         <ul>
           <li>Hash APIs</li>
@@ -397,6 +760,7 @@
           <li>HMAC APIs</li>
           <li>RSA APIs</li>
           <li>ECC APIs</li>
+          <li>ECDSA, Ed25519, ECDH, and X25519 APIs</li>
         </ul>
         <p><strong>Exercises:</strong></p>
         <ul>
@@ -410,6 +774,8 @@
 
       <div class="week">
         <h3>Week 12: wolfSSL</h3>
+        <div class="status status-next">Planned</div>
+        <p><strong>Job:</strong> Use wolfSSL to make a TLS client and server, then check certificates.</p>
         <p><strong>Study:</strong></p>
         <ul>
           <li>wolfSSL architecture</li>
@@ -481,11 +847,14 @@
           <li>Encryption</li>
           <li>HMAC</li>
           <li>GMAC</li>
+          <li>CMAC</li>
           <li>AEAD</li>
           <li>RSA</li>
           <li>ECC</li>
           <li>ECDH</li>
+          <li>X25519</li>
           <li>ECDSA</li>
+          <li>EdDSA / Ed25519</li>
           <li>Certificates</li>
           <li>PKI</li>
           <li>TLS 1.2</li>
@@ -498,7 +867,8 @@
 
     <footer>
       <p class="small-note">
-        Designed as a clean, readable roadmap page for study planning and tracking progress.
+        Roadmap updated after the Week 1 to Week 5 review. Weeks 1-5 are complete.
+        Week 6 has started with classic Diffie-Hellman theory and the C demo.
       </p>
     </footer>
   </div>

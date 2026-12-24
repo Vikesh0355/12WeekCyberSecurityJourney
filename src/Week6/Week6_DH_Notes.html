@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 6 - Classic Diffie-Hellman Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 6 — Classic Diffie-Hellman explained slowly</h1>
+  <p>A beginner page for the shared secret, public values, and the tiny DH example</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 6</div>
+  <div class="tag">Classic DH</div>
+  <div class="tag">Shared secret</div>
+  <div class="tag">Forward secrecy</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Week 6 starts with classic Diffie-Hellman. ECDH and X25519 come after this.
+    The main idea is: both sides compute the same secret, and the secret itself
+    is never sent.
+    Week 5 already used this idea inside ECC encryption. The Week 5 ECC page is
+    <a href="../Week5/Week5_ECC_Notes.html">Week5_ECC_Notes.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from zero</a></li>
+      <li><a href="#mod">Part 2 — Modular arithmetic in one page</a></li>
+      <li><a href="#values">Part 3 — Public values and secret values</a></li>
+      <li><a href="#tiny">Part 4 — Tiny Diffie-Hellman example</a></li>
+      <li><a href="#secret">Part 5 — Why both sides get the same secret</a></li>
+      <li><a href="#hard">Part 6 — Why an outsider cannot copy the secret</a></li>
+      <li><a href="#auth">Part 7 — DH needs identity, and why forward secrecy matters</a></li>
+      <li><a href="#used">Part 8 — What happens after the shared secret exists</a></li>
+      <li><a href="#family">Part 9 — Classic DH, ECDH, and X25519</a></li>
+      <li><a href="#api">Part 10 — wolfSSL APIs for later C work</a></li>
+      <li><a href="#revision">Part 11 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from zero</h2>
+<p>
+Week 2 used one shared secret key. Both sides needed the same AES or ChaCha20
+key. Sending that key safely was the hard part.
+</p>
+<p>
+Week 5 used public keys. RSA encrypted a short message with the public key.
+ECC first made a shared secret, then AES encrypted the message.
+</p>
+<p>
+Classic Diffie-Hellman answers the Week 2 problem directly:
+</p>
+<pre>Alice and Bob agree on a secret key
+over a public network
+without ever sending that secret key.
+</pre>
+<p>
+Each person keeps a private number. Each person publishes a public value.
+Each person then mixes their own private number with the other public value.
+Both mixes produce the same secret.
+</p>
+
+<table>
+<tr><th>Question</th><th>Week 2 AES</th><th>Classic Diffie-Hellman</th></tr>
+<tr>
+<td>What is shared in public?</td>
+<td>The secret key itself would have to be sent somehow.</td>
+<td>Public parameters and public DH values. The secret stays local.</td>
+</tr>
+<tr>
+<td>What does DH produce?</td>
+<td>—</td>
+<td>A shared secret. DH does not encrypt the message.</td>
+</tr>
+<tr>
+<td>What encrypts later?</td>
+<td>AES or ChaCha20 with the shared key.</td>
+<td>A KDF turns the DH secret into AES keys. Then AES-GCM can protect traffic.</td>
+</tr>
+</table>
+
+<div class="note">
+  Diffie-Hellman is a key-agreement algorithm. Its job is to create a shared
+  secret. Encryption is a later step, using that secret as key material.
+</div>
+</section>
+
+<section id="mod" class="card">
+<h2>Part 2 — Modular arithmetic in one page</h2>
+<p>
+Classic DH uses modular arithmetic. That means every result is reduced to a
+remainder after division by a prime <code>p</code>.
+</p>
+<p>
+<code>a mod p</code> is the remainder when <code>a</code> is divided by
+<code>p</code>.
+</p>
+<pre>25 mod 23 = 2     because 25 = 1 * 23 + 2
+50 mod 23 = 4     because 50 = 2 * 23 + 4
+100 mod 23 = 8    because 100 = 4 * 23 + 8
+</pre>
+<p>
+Powers also wrap around. <code>g^a mod p</code> means: multiply
+<code>g</code> by itself <code>a</code> times, then keep only the remainder
+after dividing by <code>p</code>.
+</p>
+<pre>5^1 = 5,                    5 mod 23 = 5
+5^2 = 5 * 5 = 25,          25 mod 23 = 2
+5^3 = 2 * 5 = 10,          10 mod 23 = 10
+5^4 = 10 * 5 = 50,         50 mod 23 = 4
+5^5 = 4 * 5 = 20,          20 mod 23 = 20
+5^6 = 20 * 5 = 100,       100 mod 23 = 8
+</pre>
+<p>
+Each line uses the previous remainder, then multiplies by 5 once more.
+Part 4 walks through Alice’s <code>5^6 mod 23</code> with the same steps.
+</p>
+</section>
+
+<section id="values" class="card">
+<h2>Part 3 — Public values and secret values</h2>
+<p>
+Classic Diffie-Hellman uses a public finite-field group. Everyone already
+knows the prime <code>p</code> and the generator <code>g</code>.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th><th>Who may see it</th></tr>
+<tr>
+<td>Prime <code>p</code></td>
+<td>The public modulus. Real DH uses a large prime, often 2048 bits or more.</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Generator <code>g</code></td>
+<td>A public starting number. Everyone raises this to a secret power.</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Alice private <code>a</code></td>
+<td>Alice’s secret random number.</td>
+<td>Only Alice</td>
+</tr>
+<tr>
+<td>Bob private <code>b</code></td>
+<td>Bob’s secret random number.</td>
+<td>Only Bob</td>
+</tr>
+<tr>
+<td>Alice public <code>A</code></td>
+<td><code>A = g^a mod p</code></td>
+<td>Public. Alice sends this to Bob.</td>
+</tr>
+<tr>
+<td>Bob public <code>B</code></td>
+<td><code>B = g^b mod p</code></td>
+<td>Public. Bob sends this to Alice.</td>
+</tr>
+<tr>
+<td>Shared secret <code>S</code></td>
+<td>The same value computed on both sides.</td>
+<td>Secret. It is computed locally and is never sent.</td>
+</tr>
+</table>
+
+<pre>Public values both sides publish:
+  A = g^a mod p
+  B = g^b mod p
+
+Secret values each side keeps:
+  a stays with Alice
+  b stays with Bob
+  S stays on both machines after the agreement
+</pre>
+
+<p>
+Going from the private number to the public value is easy.
+Going from the public value back to the private number is hard when
+<code>p</code> is large. That hard reverse problem is called the discrete
+logarithm problem.
+</p>
+</section>
+
+<section id="tiny" class="card">
+<h2>Part 4 — Tiny Diffie-Hellman example</h2>
+<p>
+This example uses small numbers so you can compute every step by hand.
+Real DH uses a large prime. The recipe is the same.
+</p>
+<pre>Public:
+  p = 23
+  g = 5
+
+Alice private:  a = 6
+Bob private:    b = 15
+</pre>
+
+<h3>Step 1 — Alice makes her public value</h3>
+<pre>A = g^a mod p
+  = 5^6 mod 23
+  = 8
+</pre>
+<p>
+<code>5^6</code> means multiply 5 by itself 6 times:
+</p>
+<pre>5^6 = 5 * 5 * 5 * 5 * 5 * 5
+</pre>
+<p>
+The notes do that one multiply at a time.
+After every multiply, take <code>mod 23</code>.
+If the number is already smaller than 23, the remainder is the same number.
+If the number is 23 or larger, keep only the remainder.
+</p>
+<pre>start                 1          this is the starting point, before any multiply
+
+multiply 1:  1 * 5  = 5
+             5 mod 23 = 5        5 is already smaller than 23, so keep 5
+                                 now we have 5^1 mod 23 = 5
+
+multiply 2:  5 * 5  = 25
+             25 mod 23 = 2       25 = 1*23 + 2, so keep 2
+                                 now we have 5^2 mod 23 = 2
+
+multiply 3:  2 * 5  = 10
+             10 mod 23 = 10      10 is already smaller than 23, so keep 10
+                                 now we have 5^3 mod 23 = 10
+
+multiply 4: 10 * 5  = 50
+             50 mod 23 = 4       50 = 2*23 + 4, so keep 4
+                                 now we have 5^4 mod 23 = 4
+
+multiply 5:  4 * 5  = 20
+             20 mod 23 = 20      20 is already smaller than 23, so keep 20
+                                 now we have 5^5 mod 23 = 20
+
+multiply 6: 20 * 5  = 100
+            100 mod 23 = 8       100 = 4*23 + 8, so keep 8
+                                 now we have 5^6 mod 23 = 8
+</pre>
+<p>
+After the sixth multiply, the remainder is <code>8</code>.
+That is Alice’s public value: <code>A = 8</code>.
+She sends <code>8</code>. She keeps the private exponent <code>6</code> secret.
+</p>
+<div class="note">
+  Each multiply uses the number we currently have, then multiplies by one more 5.
+  Multiply 2 ended with remainder <code>2</code>, so multiply 3 is
+  <code>2 * 5 = 10</code>.
+  Multiply 3 ended with <code>10</code>, so multiply 4 is
+  <code>10 * 5 = 50</code>.
+  After a reduce, the next multiply starts from the remainder.
+</div>
+<div class="note">
+  Why start at 1? The first multiply is <code>1 * 5 = 5</code>, which is
+  <code>5^1</code>. After 6 multiplies by 5, the result is <code>5^6</code>.
+</div>
+
+<h3>Step 2 — Bob makes his public value</h3>
+<pre>B = g^b mod p
+  = 5^15 mod 23
+  = 19
+</pre>
+<p>Using the earlier powers:</p>
+<pre>5^6  mod 23 = 8
+5^12 mod 23 = 8^2 mod 23 = 64 mod 23 = 18
+5^15 mod 23 = 18 * 5^3 mod 23
+            = 18 * 10 mod 23
+            = 180 mod 23
+            = 19
+</pre>
+<p>Bob sends <code>B = 19</code>. He keeps <code>b = 15</code> secret.</p>
+
+<h3>Step 3 — Alice computes the shared secret</h3>
+<pre>S = B^a mod p
+  = 19^6 mod 23
+  = 2
+</pre>
+<pre>19^2 mod 23 = 361 mod 23 = 16
+19^4 mod 23 = 16^2 mod 23 = 256 mod 23 = 3
+19^6 mod 23 = 3 * 16 mod 23 = 48 mod 23 = 2
+</pre>
+
+<h3>Step 4 — Bob computes the same shared secret</h3>
+<pre>S = A^b mod p
+  = 8^15 mod 23
+  = 2
+</pre>
+<pre>8^2  mod 23 = 64 mod 23 = 18
+8^4  mod 23 = 18^2 mod 23 = 324 mod 23 = 2
+8^8  mod 23 = 2^2 = 4
+8^15 mod 23 = 8^8 * 8^4 * 8^2 * 8
+            = 4 * 2 * 18 * 8
+            = 8 * 18 * 8
+            = 144 * 8 mod 23
+            = 6 * 8
+            = 48 mod 23
+            = 2
+</pre>
+
+<div class="note">
+  Alice computed <code>19^6 mod 23 = 2</code>.
+  Bob computed <code>8^15 mod 23 = 2</code>.
+  Both sides now have the same secret <code>S = 2</code>.
+  Nobody sent <code>2</code>.
+</div>
+
+<h3>What an outsider can see</h3>
+<pre>p = 23
+g = 5
+A = 8
+B = 19
+</pre>
+<p>
+The outsider still needs Alice’s private <code>6</code> or Bob’s private
+<code>15</code> to compute <code>2</code> in this tiny demo.
+In real DH the numbers are huge, so searching for the private exponent is
+infeasible.
+</p>
+</section>
+
+<section id="secret" class="card">
+<h2>Part 5 — Why both sides get the same secret</h2>
+<p>
+The two formulas look different. They produce the same value because
+multiplication of exponents can be reordered.
+</p>
+<pre>Alice:
+  S = B^a mod p
+    = ((g^b) mod p)^a mod p
+    = (g^b)^a mod p
+    = g^(b*a) mod p
+
+Bob:
+  S = A^b mod p
+    = ((g^a) mod p)^b mod p
+    = (g^a)^b mod p
+    = g^(a*b) mod p
+</pre>
+<p>
+<code>B</code> really is <code>(g^b) mod p</code>. The first replacement
+keeps that inner <code>mod p</code>. The next line drops the inner
+<code>mod p</code> because of this modular rule:
+</p>
+<pre>(x mod p)^k mod p  =  x^k mod p
+</pre>
+<p>
+Reducing first, or reducing after the power, gives the same remainder.
+So Alice can raise the already-reduced public value <code>B</code>,
+or raise the unreduced power <code>g^b</code>. Both leave the same
+<code>mod p</code> result.
+</p>
+<p>
+<code>a * b</code> is the same as <code>b * a</code>, so both sides get
+<code>g^(a*b) mod p</code>.
+</p>
+
+<h3>Tiny check of that modular rule</h3>
+<pre>Bob public before reducing:
+  g^b = 5^15 = 30517578125
+
+Bob public after reducing:
+  B = 30517578125 mod 23 = 19
+
+Alice can compute either:
+  19^6 mod 23                 = 2
+  30517578125^6 mod 23        = 2
+</pre>
+<p>
+Those two Alice computations match. That is why
+<code>B^a mod p</code> and <code>(g^b)^a mod p</code> are the same step.
+</p>
+
+<h3>Check with the tiny numbers</h3>
+<pre>g^(a*b) mod p
+  = 5^(6*15) mod 23
+  = 5^90 mod 23
+</pre>
+<p>
+You do not need to compute <code>5^90</code> by hand to trust the example.
+Alice and Bob already reached <code>2</code> with the public values.
+That is the working check.
+</p>
+
+<h3>A two-person picture</h3>
+<pre>Public: p and g
+
+Alice: private a, public A = g^a mod p
+Bob:   private b, public B = g^b mod p
+
+Alice: B mixed with a  -> secret S
+Bob:   A mixed with b  -> same secret S
+</pre>
+<p>
+This is the same shared-secret idea as Week 5 ECC. ECC mixed curve points.
+Classic DH mixes modular powers.
+</p>
+</section>
+
+<section id="hard" class="card">
+<h2>Part 6 — Why an outsider cannot copy the secret</h2>
+<p>
+An outsider can copy every public value: <code>p</code>, <code>g</code>,
+<code>A</code>, and <code>B</code>.
+</p>
+<p>
+To compute the shared secret the same way Alice or Bob does, the outsider
+still needs one private exponent.
+</p>
+<pre>Need a from A = g^a mod p
+or
+Need b from B = g^b mod p
+</pre>
+<p>
+Finding that exponent from the public value is the discrete logarithm
+problem. For a large prime, that search is not practical.
+</p>
+
+<table>
+<tr><th>Easy direction</th><th>Hard direction</th></tr>
+<tr>
+<td>Know <code>a</code>, compute <code>A = g^a mod p</code></td>
+<td>Know <code>A</code>, <code>g</code>, and <code>p</code>, recover <code>a</code></td>
+</tr>
+<tr>
+<td>Know private <code>a</code> and public <code>B</code>, compute <code>S</code></td>
+<td>Know only <code>A</code> and <code>B</code>, compute <code>S</code></td>
+</tr>
+</table>
+
+<div class="warn">
+  The tiny example with <code>p = 23</code> is only for learning.
+  A 23-bit-scale prime is small enough to break by trying values.
+  Real classic DH uses a large safe prime, commonly 2048 bits or more.
+</div>
+</section>
+
+<section id="auth" class="card">
+<h2>Part 7 — DH needs identity, and why forward secrecy matters</h2>
+
+<h3>Unauthenticated DH</h3>
+<p>
+Classic DH proves that two sides can compute the same secret.
+It does not prove who the other side is.
+</p>
+<p>
+If Alice only receives a public value, she still needs to know that the value
+really came from Bob. Otherwise a middle person can run one DH with Alice and
+another DH with Bob.
+</p>
+<pre>Alice thinks she agreed a secret with Bob.
+Bob thinks he agreed a secret with Alice.
+The middle person may actually hold both secrets.
+</pre>
+<p>
+TLS stops that by authenticating the handshake. The server certificate and
+signature prove who sent the DH public value. Signatures are Week 7.
+Certificates are Week 8. TLS uses those tools together with DH.
+</p>
+
+<h3>Static DH and ephemeral DH</h3>
+<table>
+<tr><th>Kind</th><th>Key lifetime</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Static DH</td>
+<td>Long-lived key pair</td>
+<td>The same private exponent is reused for many agreements.</td>
+</tr>
+<tr>
+<td>Ephemeral DH</td>
+<td>One-time key pair</td>
+<td>Each session creates fresh private exponents, then throws them away.</td>
+</tr>
+</table>
+
+<h3>Forward secrecy</h3>
+<p>
+Forward secrecy means: if a long-term key is stolen later, old session
+traffic still stays protected.
+</p>
+<p>
+Ephemeral DH gives forward secrecy. Each session makes a fresh shared secret.
+After the session, the one-time private exponents are discarded.
+A later theft of a long-term signing key does not recreate those old DH
+secrets.
+</p>
+<div class="note">
+  Week 5 ECIES already used a one-time sender key for one message.
+  Ephemeral DH uses the same idea for a TLS session: fresh keys, one secret,
+  then discard the one-time private values.
+</div>
+</section>
+
+<section id="used" class="card">
+<h2>Part 8 — What happens after the shared secret exists</h2>
+<p>
+The DH shared secret is key material. It is usually not used as the AES key
+in raw form. A KDF turns the shared secret into working keys.
+</p>
+<pre>DH shared secret
+    -> KDF
+    -> AES key
+    -> maybe a MAC key, or AES-GCM which already authenticates
+</pre>
+<p>
+Week 4 already showed why TLS prefers AEAD. After DH creates the secret,
+AES-GCM or ChaCha20-Poly1305 can protect the application data.
+</p>
+
+<table>
+<tr><th>Step</th><th>Who does it</th><th>What travels on the network</th></tr>
+<tr>
+<td>Publish <code>A</code> and <code>B</code></td>
+<td>Alice and Bob</td>
+<td>Public DH values</td>
+</tr>
+<tr>
+<td>Compute <code>S</code></td>
+<td>Both sides, locally</td>
+<td>Nothing. <code>S</code> stays local.</td>
+</tr>
+<tr>
+<td>Make traffic keys</td>
+<td>Both sides, locally</td>
+<td>Nothing. The KDF output stays local.</td>
+</tr>
+<tr>
+<td>Encrypt application data</td>
+<td>Both sides</td>
+<td>Ciphertext and tag</td>
+</tr>
+</table>
+</section>
+
+<section id="family" class="card">
+<h2>Part 9 — Classic DH, ECDH, and X25519</h2>
+<p>
+Week 6 has three key-agreement algorithms. They share one idea:
+both sides compute the same secret, and the secret is never sent.
+</p>
+<table>
+<tr><th>Algorithm</th><th>Math family</th><th>Public value</th><th>When</th></tr>
+<tr>
+<td>Classic Diffie-Hellman</td>
+<td>Finite field, prime <code>p</code> and generator <code>g</code></td>
+<td><code>g^private mod p</code></td>
+<td>This page, first in Week 6</td>
+</tr>
+<tr>
+<td>ECDH on P-256</td>
+<td>Elliptic curve</td>
+<td>Curve point <code>private * G</code></td>
+<td>Later in Week 6</td>
+</tr>
+<tr>
+<td>X25519</td>
+<td>Curve25519</td>
+<td>32-byte public value from the secret scalar</td>
+<td>Later in Week 6. Partner of Week 5 Ed25519</td>
+</tr>
+</table>
+<p>
+Week 5 ECIES already used ECDH-style mixing inside encrypt and decrypt.
+Week 6 studies that mixing as its own topic, starting with classic DH
+because the tiny numbers are easy to compute by hand.
+</p>
+</section>
+
+<section id="api" class="card">
+<h2>Part 10 — wolfSSL APIs used by the DH program</h2>
+<p>
+<code>01_DH_agree.c</code> runs classic Diffie-Hellman with wolfCrypt.
+This wolfSSL build already includes DH. <code>NO_DH</code> is not set.
+FFDHE 2048 default parameters are enabled.
+</p>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the random number generator.</td><td>0</td></tr>
+<tr><td><code>wc_InitDhKey()</code></td><td>Prepare an empty DH key object.</td><td>0</td></tr>
+<tr><td><code>wc_DhSetNamedKey()</code></td><td>Load the named FFDHE-2048 group, which supplies public <code>p</code> and <code>g</code>.</td><td>0</td></tr>
+<tr><td><code>wc_DhGenerateKeyPair()</code></td><td>Create private exponent and public value.</td><td>0</td></tr>
+<tr><td><code>wc_DhAgree()</code></td><td>Mix local private value with the other public value and write the shared secret.</td><td>0</td></tr>
+<tr><td><code>wc_FreeDhKey()</code></td><td>Release the DH key object.</td><td>0</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+<pre>01_DH_agree.c
+  load FFDHE-2048 p and g
+  generate Alice pair
+  generate Bob pair
+  Alice: S = Bob public mixed with Alice private
+  Bob:   S = Alice public mixed with Bob private
+  compare the two secrets
+</pre>
+<div class="note">
+  The C demo uses a 2048-bit prime. The tiny <code>p = 23</code> example
+  is only for learning the math by hand.
+  Build and run:
+  <code>cd src/Week6</code>, <code>make</code>, <code>./01_DH_agree</code>.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 11 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What is Diffie-Hellman for?</td>
+<td>Two parties create the same secret over a public network.</td>
+</tr>
+<tr>
+<td>Does DH encrypt the message?</td>
+<td>No. DH creates a shared secret. AES or another cipher encrypts later.</td>
+</tr>
+<tr>
+<td>What is public in classic DH?</td>
+<td><code>p</code>, <code>g</code>, and the public values <code>A</code> and <code>B</code>.</td>
+</tr>
+<tr>
+<td>What stays secret?</td>
+<td>The private exponents <code>a</code> and <code>b</code>, and the shared secret <code>S</code>.</td>
+</tr>
+<tr>
+<td>How does Alice make her public value?</td>
+<td><code>A = g^a mod p</code>.</td>
+</tr>
+<tr>
+<td>How does Alice compute the shared secret?</td>
+<td><code>S = B^a mod p</code>.</td>
+</tr>
+<tr>
+<td>How does Bob compute the shared secret?</td>
+<td><code>S = A^b mod p</code>.</td>
+</tr>
+<tr>
+<td>Why are those two secrets equal?</td>
+<td>Both equal <code>g^(a*b) mod p</code>.</td>
+</tr>
+<tr>
+<td>What is the tiny example secret?</td>
+<td>With <code>p = 23</code>, <code>g = 5</code>, <code>a = 6</code>, <code>b = 15</code>, the secret is <code>2</code>.</td>
+</tr>
+<tr>
+<td>Why can the public values be shared?</td>
+<td>Recovering the private exponent from the public value is hard for a large prime.</td>
+</tr>
+<tr>
+<td>Does DH prove who the other side is?</td>
+<td>No. DH needs authentication, such as a signature or certificate.</td>
+</tr>
+<tr>
+<td>What is forward secrecy?</td>
+<td>Old session secrets stay safe even if a long-term key is stolen later. Ephemeral DH helps with that.</td>
+</tr>
+<tr>
+<td>What comes after classic DH in Week 6?</td>
+<td>ECDH on P-256, then X25519.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  public p and g → private exponents stay secret → publish A and B →
+  both sides compute the same S → S is never sent → KDF makes traffic keys →
+  authenticate the DH public values so a middle person cannot swap them.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 6 Classic Diffie-Hellman Notes • Beginner explanation of the shared secret
+</footer>
+
+</body>
+</html>

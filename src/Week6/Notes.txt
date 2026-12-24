@@ -1,0 +1,96 @@
+Week 6 - Key Exchange
+=====================
+
+Focus
+-----
+Week 6 is about key exchange.
+Two parties compute the same shared secret.
+The secret itself is never sent.
+
+Week 6 starts with classic Diffie-Hellman.
+ECDH and X25519 come after that.
+
+Classic DH uses a public prime p and a public generator g.
+Each side keeps a private exponent and publishes a public value:
+
+  public value = g^private mod p
+
+Each side then mixes its own private exponent with the other
+public value. Both sides get the same secret:
+
+  S = other_public^own_private mod p
+
+B is (g^b) mod p. Alice still writes (g^b)^a mod p because
+(x mod p)^k mod p equals x^k mod p. Reducing before or after
+the power gives the same remainder.
+
+DH does not encrypt a message. A later KDF turns S into AES keys.
+Unauthenticated DH does not prove who the other side is.
+TLS later uses signatures and certificates to authenticate the
+DH public values.
+
+Topics
+------
+- Classic Diffie-Hellman
+- Public p and g
+- Private exponents and public DH values
+- Shared secret
+- Discrete logarithm, at beginner level
+- Why DH needs authentication
+- Forward secrecy
+- ECDH, later
+- X25519, later
+
+Hands-on files
+--------------
+01_DH_agree.c          Generate Alice and Bob FFDHE-2048 DH key pairs,
+                       compute the shared secret on both sides, and
+                       check that the two secrets match
+
+Recap page
+----------
+Week6_DH_Notes.html    Beginner classic Diffie-Hellman explanation
+
+Tiny example
+------------
+p = 23
+g = 5
+Alice private a = 6, public A = 8
+Bob private b = 15, public B = 19
+Shared secret S = 2
+
+Build
+-----
+cd src/Week6
+make
+make clean
+./01_DH_agree
+
+Classic DH in this demo
+-----------------------
+- Group: FFDHE-2048 named parameters
+- Private exponent: 29 bytes in this demo
+- Public value: 256 bytes
+- Shared secret: 256 bytes
+- Alice and Bob each generate a fresh key pair
+- Each side computes the secret from its own private value and the
+  other public value
+- The program prints only the first 16 bytes of public values and secrets
+- Private exponents and shared secrets are never sent
+
+wolfSSL APIs
+------------
+wc_InitRng(), wc_FreeRng()
+wc_InitDhKey(), wc_DhSetNamedKey()
+wc_DhGenerateKeyPair(), wc_DhAgree(), wc_FreeDhKey()
+
+Key reminders
+-------------
+- p and g are public.
+- Private exponents stay secret.
+- Public DH values can be sent.
+- The shared secret is computed on both sides and is never sent.
+- Use a large prime in real DH. The tiny example is only for learning.
+- Ephemeral DH keys help with forward secrecy.
+- This wolfSSL build already includes DH. FFDHE 2048 params are enabled.
+- Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.
