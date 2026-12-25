@@ -112,7 +112,12 @@ footer {
 
   <div class="note">
     <strong>How to use this page:</strong> Read it from top to bottom.
-    Week 6 starts with classic Diffie-Hellman. ECDH and X25519 come after this.
+    Week 6 starts with classic Diffie-Hellman. ECDH on P-256 is next.
+    The ECDH page is
+    <a href="Week6_ECDH_Notes.html">Week6_ECDH_Notes.html</a>.
+    X25519 comes after ECDH.
+    The X25519 page is
+    <a href="Week6_X25519_Notes.html">Week6_X25519_Notes.html</a>.
     The main idea is: both sides compute the same secret, and the secret itself
     is never sent.
     Week 5 already used this idea inside ECC encryption. The Week 5 ECC page is
@@ -649,13 +654,13 @@ both sides compute the same secret, and the secret is never sent.
 <td>ECDH on P-256</td>
 <td>Elliptic curve</td>
 <td>Curve point <code>private * G</code></td>
-<td>Later in Week 6</td>
+<td><a href="Week6_ECDH_Notes.html">Week6_ECDH_Notes.html</a> and <code>02_ECDH_agree.c</code></td>
 </tr>
 <tr>
 <td>X25519</td>
 <td>Curve25519</td>
 <td>32-byte public value from the secret scalar</td>
-<td>Later in Week 6. Partner of Week 5 Ed25519</td>
+<td><a href="Week6_X25519_Notes.html">Week6_X25519_Notes.html</a> and <code>03_X25519_agree.c</code></td>
 </tr>
 </table>
 <p>
@@ -752,7 +757,7 @@ FFDHE 2048 default parameters are enabled.
 </tr>
 <tr>
 <td>What comes after classic DH in Week 6?</td>
-<td>ECDH on P-256, then X25519.</td>
+<td>ECDH on P-256, then X25519. Those pages are <code>Week6_ECDH_Notes.html</code> and <code>Week6_X25519_Notes.html</code>.</td>
 </tr>
 </table>
 

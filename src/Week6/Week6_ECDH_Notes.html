@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 6 - ECDH on P-256 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 6 — ECDH on P-256 explained slowly</h1>
+  <p>A beginner page for elliptic-curve keys, the shared secret, and the complete message flow</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 6</div>
+  <div class="tag">ECDH</div>
+  <div class="tag">P-256</div>
+  <div class="tag">Shared secret</div>
+  <div class="tag">AES-GCM</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Classic Diffie-Hellman came first. That page is
+    <a href="Week6_DH_Notes.html">Week6_DH_Notes.html</a>.
+    ECDH uses the same shared-secret idea on an elliptic curve.
+    Week 5 already used P-256 keys. That page is
+    <a href="../Week5/Week5_ECC_Notes.html">Week5_ECC_Notes.html</a>.
+    The main idea is: both sides compute the same secret, the secret is never
+    sent, then a KDF turns that secret into an AES key for message exchange.
+    X25519 comes after this. That page is
+    <a href="Week6_X25519_Notes.html">Week6_X25519_Notes.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from zero</a></li>
+      <li><a href="#curve">Part 2 — Curves, points, and scalar multiply</a></li>
+      <li><a href="#values">Part 3 — Public values and secret values</a></li>
+      <li><a href="#tiny">Part 4 — Tiny ECDH example</a></li>
+      <li><a href="#secret">Part 5 — Why both sides get the same secret</a></li>
+      <li><a href="#hard">Part 6 — Why an outsider cannot copy the secret</a></li>
+      <li><a href="#p256">Part 7 — Real ECDH on P-256</a></li>
+      <li><a href="#auth">Part 8 — ECDH needs identity, and why forward secrecy matters</a></li>
+      <li><a href="#used">Part 9 — Complete flow: keys, secret, then messages</a></li>
+      <li><a href="#week5">Part 10 — Week 5 ECIES and Week 6 ECDH</a></li>
+      <li><a href="#api">Part 11 — wolfSSL APIs used by the ECDH program</a></li>
+      <li><a href="#revision">Part 12 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from zero</h2>
+<p>
+Classic Diffie-Hellman already showed the Week 6 job:
+Alice and Bob agree on a secret over a public network, and the secret itself
+is never sent.
+</p>
+<p>
+ECDH is Elliptic Curve Diffie-Hellman. It keeps that same job.
+The math family changes. Classic DH used a prime <code>p</code> and a
+generator <code>g</code>. ECDH uses a public curve and a public starting
+point <code>G</code>.
+</p>
+<pre>Classic DH public value:   A = g^a mod p
+ECDH public value:         QA = dA * G
+</pre>
+<p>
+Each person still keeps a private number. Each person still publishes a
+public value. Each person still mixes their own private number with the
+other public value. Both mixes produce the same secret.
+</p>
+
+<table>
+<tr><th>Question</th><th>Classic DH</th><th>ECDH on P-256</th></tr>
+<tr>
+<td>Public playing field</td>
+<td>Prime <code>p</code> and generator <code>g</code></td>
+<td>Curve P-256 and starting point <code>G</code></td>
+</tr>
+<tr>
+<td>Private value</td>
+<td>Secret exponent <code>a</code></td>
+<td>Secret scalar <code>dA</code></td>
+</tr>
+<tr>
+<td>Public value</td>
+<td>Number <code>A = g^a mod p</code></td>
+<td>Curve point <code>QA = dA * G</code></td>
+</tr>
+<tr>
+<td>Shared secret</td>
+<td><code>S = B^a mod p</code></td>
+<td><code>S = dA * QB</code></td>
+</tr>
+<tr>
+<td>Does the algorithm encrypt the message?</td>
+<td>No. A later cipher encrypts.</td>
+<td>No. A later cipher encrypts.</td>
+</tr>
+</table>
+
+<div class="note">
+  ECDH is a key-agreement algorithm. Its job is to create a shared secret.
+  The C demo then continues: HKDF makes an AES-GCM key, and AES-GCM protects
+  the messages.
+</div>
+</section>
+
+<section id="curve" class="card">
+<h2>Part 2 — Curves, points, and scalar multiply</h2>
+<p>
+An elliptic curve used in this course is a public set of points
+<code>(x, y)</code> that satisfy a public equation. Everyone already knows
+the curve. Everyone already knows one special starting point on that curve.
+That starting point is called <code>G</code>.
+</p>
+<p>
+P-256 is the real curve used by the C demo. Part 4 uses a tiny curve so the
+points stay small enough to write down.
+</p>
+
+<h3>Adding points</h3>
+<p>
+ECC has its own add operation. Adding two curve points produces another
+curve point. Doubling a point means adding the point to itself.
+</p>
+<pre>P + Q  = another curve point
+P + P  = 2P
+</pre>
+<p>
+The formulas use modular arithmetic, the same remainder idea as classic DH.
+Part 4 shows one doubling and a few adds with tiny numbers.
+</p>
+
+<h3>Scalar multiply</h3>
+<p>
+<code>d * G</code> means add <code>G</code> to itself <code>d</code> times:
+</p>
+<pre>1 * G = G
+2 * G = G + G
+3 * G = 2G + G
+4 * G = 3G + G
+</pre>
+<p>
+This is the ECC version of classic DH’s <code>g^a mod p</code>.
+Going from the secret number <code>d</code> to the public point
+<code>d * G</code> is easy for a computer.
+Going from the public point back to <code>d</code> is hard on P-256.
+That hard reverse problem is called the elliptic-curve discrete logarithm
+problem.
+</p>
+</section>
+
+<section id="values" class="card">
+<h2>Part 3 — Public values and secret values</h2>
+<p>
+ECDH uses a public curve. Everyone already knows the curve and the starting
+point <code>G</code>.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th><th>Who may see it</th></tr>
+<tr>
+<td>Curve</td>
+<td>The public playing field. The C demo uses P-256.</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Starting point <code>G</code></td>
+<td>A public point that everyone multiplies by a secret number.</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Alice private <code>dA</code></td>
+<td>Alice’s secret random number.</td>
+<td>Only Alice</td>
+</tr>
+<tr>
+<td>Bob private <code>dB</code></td>
+<td>Bob’s secret random number.</td>
+<td>Only Bob</td>
+</tr>
+<tr>
+<td>Alice public <code>QA</code></td>
+<td><code>QA = dA * G</code></td>
+<td>Public. Alice sends this to Bob.</td>
+</tr>
+<tr>
+<td>Bob public <code>QB</code></td>
+<td><code>QB = dB * G</code></td>
+<td>Public. Bob sends this to Alice.</td>
+</tr>
+<tr>
+<td>Shared secret <code>S</code></td>
+<td>The same value computed on both sides.</td>
+<td>Secret. It is computed locally and is never sent.</td>
+</tr>
+</table>
+
+<pre>Public values both sides publish:
+  QA = dA * G
+  QB = dB * G
+
+Secret values each side keeps:
+  dA stays with Alice
+  dB stays with Bob
+  S stays on both machines after the agreement
+</pre>
+
+<p>
+On a real network, Alice’s public point is ordinary bytes.
+For P-256 the uncompressed public key is 65 bytes:
+<code>0x04</code>, then 32 bytes of X, then 32 bytes of Y.
+Bob receives those 65 bytes, rebuilds Alice’s public point, and then
+computes the shared secret.
+</p>
+</section>
+
+<section id="tiny" class="card">
+<h2>Part 4 — Tiny ECDH example</h2>
+<p>
+This example uses a tiny curve so you can write every point down.
+Real ECDH uses P-256. The recipe is the same.
+</p>
+<pre>Public curve:
+  y^2 = x^3 + x + 6    over the prime field 11
+  that means every coordinate is reduced mod 11
+
+Public starting point:
+  G = (2, 4)
+
+Alice private:  dA = 3
+Bob private:    dB = 5
+</pre>
+
+<div class="warn">
+  This tiny curve is only for learning. A field of size 11 is small enough
+  to break by trying values. Real ECDH in this week uses P-256.
+</div>
+
+<h3>How point add works in this tiny example</h3>
+<p>
+To add two different points, first find the slope <code>s</code>, then find
+the new <code>x</code> and <code>y</code>. Every result is reduced
+<code>mod 11</code>.
+</p>
+<pre>s  = (y2 - y1) * inverse(x2 - x1)     mod 11
+x3 = s^2 - x1 - x2                    mod 11
+y3 = s * (x1 - x3) - y1               mod 11
+</pre>
+<p>
+To double a point, the slope uses the curve value <code>a = 1</code>:
+</p>
+<pre>s  = (3*x1^2 + 1) * inverse(2*y1)     mod 11
+</pre>
+<p>
+<code>inverse(n) mod 11</code> is the number that multiplies with
+<code>n</code> to give remainder 1. Example: <code>8 * 7 = 56</code>,
+and <code>56 mod 11 = 1</code>, so the inverse of 8 is 7.
+</p>
+
+<h3>Step 1 — Alice makes her public point</h3>
+<pre>QA = dA * G
+   = 3 * G
+</pre>
+<p>
+First double <code>G</code> to get <code>2G</code>.
+<code>G = (2, 4)</code>, so <code>x1 = 2</code> and <code>y1 = 4</code>.
+</p>
+<pre>s  = (3*2^2 + 1) * inverse(2*4) mod 11
+   = (12 + 1) * inverse(8) mod 11
+   = 13 * 7 mod 11
+   = 91 mod 11
+   = 3
+
+x  = 3^2 - 2 - 2 mod 11
+   = 5
+
+y  = 3 * (2 - 5) - 4 mod 11
+   = 3 * (-3) - 4 mod 11
+   = -13 mod 11
+   = 9
+
+2G = (5, 9)
+</pre>
+<p>
+Now add <code>G</code> once more to get <code>3G</code>.
+</p>
+<pre>2G = (5, 9)
+G  = (2, 4)
+
+s  = (4 - 9) * inverse(2 - 5) mod 11
+   = (-5) * inverse(-3) mod 11
+   = 6 * inverse(8) mod 11
+   = 6 * 7 mod 11
+   = 42 mod 11
+   = 9
+
+x  = 9^2 - 5 - 2 mod 11
+   = 81 - 7 mod 11
+   = 74 mod 11
+   = 8
+
+y  = 9 * (5 - 8) - 9 mod 11
+   = 9 * (-3) - 9 mod 11
+   = -36 mod 11
+   = 8
+
+3G = (8, 8)
+</pre>
+<p>
+That is Alice’s public point: <code>QA = (8, 8)</code>.
+She sends <code>(8, 8)</code>. She keeps the private scalar
+<code>3</code> secret.
+</p>
+
+<h3>Step 2 — Bob makes his public point</h3>
+<pre>QB = dB * G
+   = 5 * G
+   = (3, 5)
+</pre>
+<p>
+The same add-and-double steps give this table of multiples of
+<code>G</code>:
+</p>
+<pre>1G = (2, 4)
+2G = (5, 9)
+3G = (8, 8)     Alice public QA
+4G = (10, 9)
+5G = (3, 5)     Bob public QB
+</pre>
+<p>
+Bob sends <code>QB = (3, 5)</code>. He keeps <code>dB = 5</code> secret.
+</p>
+
+<h3>Step 3 — Alice computes the shared secret</h3>
+<pre>S = dA * QB
+  = 3 * (3, 5)
+</pre>
+<pre>2 * QB = (3, 5) + (3, 5) = (8, 3)
+3 * QB = (8, 3) + (3, 5) = (5, 9)
+</pre>
+<p>
+Alice’s shared point is <code>(5, 9)</code>.
+</p>
+
+<h3>Step 4 — Bob computes the same shared secret</h3>
+<pre>S = dB * QA
+  = 5 * (8, 8)
+</pre>
+<pre>2 * QA = (8, 8) + (8, 8) = (7, 2)
+4 * QA = (7, 2) + (7, 2) = (2, 7)
+5 * QA = (2, 7) + (8, 8) = (5, 9)
+</pre>
+<p>
+Bob’s shared point is also <code>(5, 9)</code>.
+</p>
+
+<div class="note">
+  Alice computed <code>3 * QB = (5, 9)</code>.
+  Bob computed <code>5 * QA = (5, 9)</code>.
+  Both sides now have the same secret point.
+  Nobody sent <code>(5, 9)</code>.
+</div>
+
+<h3>What an outsider can see</h3>
+<pre>curve and G
+QA = (8, 8)
+QB = (3, 5)
+</pre>
+<p>
+The outsider still needs Alice’s private <code>3</code> or Bob’s private
+<code>5</code> to compute the secret in this tiny demo.
+In real ECDH the numbers are huge, so searching for the private scalar is
+infeasible.
+</p>
+<p>
+Real libraries usually keep the X coordinate of the shared point as the
+shared secret bytes. For this tiny demo, that X value is <code>5</code>.
+The important beginner check is that both sides reached the same point.
+</p>
+</section>
+
+<section id="secret" class="card">
+<h2>Part 5 — Why both sides get the same secret</h2>
+<p>
+The two formulas look different. They produce the same point because scalar
+multiply can be reordered.
+</p>
+<pre>Alice:
+  S = dA * QB
+    = dA * (dB * G)
+    = (dA * dB) * G
+
+Bob:
+  S = dB * QA
+    = dB * (dA * G)
+    = (dB * dA) * G
+</pre>
+<p>
+<code>dA * dB</code> is the same number as <code>dB * dA</code>, so both
+sides get <code>(dA * dB) * G</code>.
+</p>
+
+<h3>Check with the tiny numbers</h3>
+<pre>dA * dB = 3 * 5 = 15
+15 * G  = 2 * G     because this tiny curve has order 13,
+                    and 15 mod 13 = 2
+2 * G   = (5, 9)
+</pre>
+<p>
+You do not need the order of the tiny curve to trust the example.
+Alice and Bob already reached <code>(5, 9)</code> with the public points.
+That is the working check.
+</p>
+
+<h3>A two-person picture</h3>
+<pre>Public: curve and G
+
+Alice: private dA, public QA = dA * G
+Bob:   private dB, public QB = dB * G
+
+Alice: QB mixed with dA  -> secret S
+Bob:   QA mixed with dB  -> same secret S
+</pre>
+<p>
+This is the same shared-secret idea as classic DH.
+Classic DH mixed modular powers. ECDH mixes curve points.
+</p>
+</section>
+
+<section id="hard" class="card">
+<h2>Part 6 — Why an outsider cannot copy the secret</h2>
+<p>
+An outsider can copy every public value: the curve, <code>G</code>,
+<code>QA</code>, and <code>QB</code>.
+</p>
+<p>
+To compute the shared secret the same way Alice or Bob does, the outsider
+still needs one private scalar.
+</p>
+<pre>Need dA from QA = dA * G
+or
+Need dB from QB = dB * G
+</pre>
+<p>
+Finding that scalar from the public point is the elliptic-curve discrete
+logarithm problem. For P-256, that search is not practical.
+</p>
+
+<table>
+<tr><th>Easy direction</th><th>Hard direction</th></tr>
+<tr>
+<td>Know <code>dA</code>, compute <code>QA = dA * G</code></td>
+<td>Know <code>QA</code> and <code>G</code>, recover <code>dA</code></td>
+</tr>
+<tr>
+<td>Know private <code>dA</code> and public <code>QB</code>, compute <code>S</code></td>
+<td>Know only <code>QA</code> and <code>QB</code>, compute <code>S</code></td>
+</tr>
+</table>
+</section>
+
+<section id="p256" class="card">
+<h2>Part 7 — Real ECDH on P-256</h2>
+<p>
+The C demo uses curve P-256, also called secp256r1. Week 5 already used
+this curve for key generation and ECIES.
+</p>
+
+<table>
+<tr><th>Item</th><th>P-256 size in this demo</th></tr>
+<tr>
+<td>Private scalar</td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>Uncompressed public key</td>
+<td>65 bytes: <code>0x04 || X || Y</code></td>
+</tr>
+<tr>
+<td>Shared secret</td>
+<td>32 bytes, the X coordinate of the shared point</td>
+</tr>
+<tr>
+<td>AES-GCM key after HKDF</td>
+<td>16 bytes</td>
+</tr>
+</table>
+
+<p>
+The 65-byte public key is the value that travels on the network.
+The 32-byte shared secret stays local.
+</p>
+<pre>Alice public bytes, can be sent:
+  04 || Alice X || Alice Y     65 bytes
+
+Bob public bytes, can be sent:
+  04 || Bob X || Bob Y         65 bytes
+
+Shared secret, never sent:
+  32 bytes
+</pre>
+
+<div class="note">
+  Uncompressed means the public key carries both X and Y.
+  The first byte <code>0x04</code> tells the receiver that this is the
+  uncompressed form.
+</div>
+</section>
+
+<section id="auth" class="card">
+<h2>Part 8 — ECDH needs identity, and why forward secrecy matters</h2>
+
+<h3>Unauthenticated ECDH</h3>
+<p>
+ECDH proves that two sides can compute the same secret.
+It does not prove who the other side is.
+</p>
+<p>
+If Alice only receives a public point, she still needs to know that the
+point really came from Bob. Otherwise a middle person can run one ECDH
+with Alice and another ECDH with Bob.
+</p>
+<pre>Alice thinks she agreed a secret with Bob.
+Bob thinks he agreed a secret with Alice.
+The middle person may actually hold both secrets.
+</pre>
+<p>
+TLS stops that by authenticating the handshake. The server certificate and
+signature prove who sent the ECDH public value. Signatures are Week 7.
+Certificates are Week 8. TLS uses those tools together with ECDH.
+</p>
+
+<h3>Static ECDH and ephemeral ECDH</h3>
+<table>
+<tr><th>Kind</th><th>Key lifetime</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Static ECDH</td>
+<td>Long-lived key pair</td>
+<td>The same private scalar is reused for many agreements.</td>
+</tr>
+<tr>
+<td>Ephemeral ECDH, often called ECDHE</td>
+<td>One-time key pair</td>
+<td>Each session creates fresh private scalars, then throws them away.</td>
+</tr>
+</table>
+
+<h3>Forward secrecy</h3>
+<p>
+Forward secrecy means: if a long-term key is stolen later, old session
+traffic still stays protected.
+</p>
+<p>
+Ephemeral ECDH gives forward secrecy. Each session makes a fresh shared
+secret. After the session, the one-time private scalars are discarded.
+A later theft of a long-term signing key does not recreate those old ECDH
+secrets.
+</p>
+<div class="note">
+  The Week 6 C demo creates fresh Alice and Bob key pairs in memory, uses
+  them for one agreement, then releases them. That is the ephemeral pattern.
+</div>
+</section>
+
+<section id="used" class="card">
+<h2>Part 9 — Complete flow: keys, secret, then messages</h2>
+<p>
+The classic DH demo stopped after the shared secret matched.
+The ECDH demo continues through the full study flow you asked for:
+key generation, public-key exchange, shared secret, then message exchange.
+</p>
+
+<table>
+<tr><th>Step</th><th>Who does it</th><th>What travels</th></tr>
+<tr>
+<td>Generate P-256 key pairs</td>
+<td>Alice and Bob, locally</td>
+<td>Nothing yet</td>
+</tr>
+<tr>
+<td>Export public keys</td>
+<td>Alice and Bob</td>
+<td>65-byte public keys</td>
+</tr>
+<tr>
+<td>Import the other public key</td>
+<td>Each side, after receive</td>
+<td>The other public key has arrived</td>
+</tr>
+<tr>
+<td>Compute <code>S</code></td>
+<td>Both sides, locally</td>
+<td>Nothing. <code>S</code> stays local.</td>
+</tr>
+<tr>
+<td>HKDF-SHA256</td>
+<td>Both sides, locally</td>
+<td>Nothing. The AES key stays local.</td>
+</tr>
+<tr>
+<td>AES-GCM encrypt a message</td>
+<td>Sender</td>
+<td>Nonce, ciphertext, and tag. The nonce and tag are public.</td>
+</tr>
+<tr>
+<td>AES-GCM decrypt</td>
+<td>Receiver, only if the tag is valid</td>
+<td>Nothing extra. The recovered message stays with the receiver.</td>
+</tr>
+</table>
+
+<h3>Why HKDF is needed</h3>
+<p>
+The P-256 shared secret is 32 bytes. AES-128-GCM wants a 16-byte key.
+The shared secret is also raw key material. HKDF turns it into a working
+AES key that both sides can rebuild from the same inputs.
+</p>
+<pre>ECDH shared secret
+    -> HKDF-SHA256
+    -> AES-128 key
+    -> AES-GCM protects the message
+</pre>
+<p>
+Week 4 already showed AES-GCM: encrypt the message, create a tag, and
+reject a changed ciphertext. Week 6 now supplies the AES key from ECDH
+instead of a study key that was already known.
+</p>
+
+<h3>What the demo sends, and what it keeps</h3>
+<pre>Can be sent:
+  Alice public key
+  Bob public key
+  AES-GCM nonce
+  ciphertext
+  authentication tag
+
+Stay local:
+  Alice private key
+  Bob private key
+  shared secret
+  AES key
+</pre>
+<p>
+In <code>02_ECDH_agree.c</code> both parties still live in one process, as
+in the classic DH demo. The program copies the exported public-key bytes
+from one side to the other. That copy stands in for the network receive.
+</p>
+</section>
+
+<section id="week5" class="card">
+<h2>Part 10 — Week 5 ECIES and Week 6 ECDH</h2>
+<p>
+Week 5 ECC encryption already used this mixing inside
+<code>wc_ecc_encrypt()</code>. Week 6 opens that mixing and shows each step.
+</p>
+
+<table>
+<tr><th>Question</th><th>Week 5 ECIES</th><th>Week 6 ECDH demo</th></tr>
+<tr>
+<td>Who creates a key pair?</td>
+<td>Receiver has a saved key. Sender creates a one-time key.</td>
+<td>Alice and Bob both create fresh key pairs.</td>
+</tr>
+<tr>
+<td>How does the other public key travel?</td>
+<td>Sender public key sits in front of the ciphertext.</td>
+<td>Each side exports a 65-byte public key for the other side.</td>
+</tr>
+<tr>
+<td>Where is the shared secret visible?</td>
+<td>Hidden inside encrypt and decrypt.</td>
+<td>Computed and compared in the C demo.</td>
+</tr>
+<tr>
+<td>What protects the message?</td>
+<td>AES-128-CBC plus HMAC, inside wolfSSL ECIES.</td>
+<td>HKDF, then AES-GCM, shown as separate steps.</td>
+</tr>
+<tr>
+<td>Main lesson</td>
+<td>ECC can encrypt a message for a receiver public key.</td>
+<td>Two live parties can agree a secret, then exchange messages.</td>
+</tr>
+</table>
+</section>
+
+<section id="api" class="card">
+<h2>Part 11 — wolfSSL APIs used by the ECDH program</h2>
+<p>
+<code>02_ECDH_agree.c</code> runs ECDH on P-256 with wolfCrypt.
+This wolfSSL build already includes ECC, ECDH, HKDF, and AES-GCM.
+</p>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the random number generator.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_init()</code></td><td>Prepare an empty ECC key object.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_make_key_ex()</code></td><td>Create a P-256 private scalar and public point.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_set_rng()</code></td><td>Give the ECC key an RNG for timing-resistant work.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_export_x963()</code></td><td>Export the public key as 65 uncompressed bytes.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_import_x963_ex()</code></td><td>Rebuild a public key from those 65 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_shared_secret()</code></td><td>Mix local private key with the other public key and write the shared secret.</td><td>0</td></tr>
+<tr><td><code>wc_HKDF()</code></td><td>Turn the shared secret into a 16-byte AES key.</td><td>0</td></tr>
+<tr><td><code>wc_AesGcmEncrypt()</code></td><td>Encrypt the message and write the tag.</td><td>0</td></tr>
+<tr><td><code>wc_AesGcmDecrypt()</code></td><td>Check the tag, then decrypt only if the tag is valid.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_free()</code></td><td>Release the ECC key object.</td><td>0</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+<pre>02_ECDH_agree.c
+  generate Alice P-256 pair
+  generate Bob P-256 pair
+  export both public keys
+  import the other public key on each side
+  Alice: S = Bob public mixed with Alice private
+  Bob:   S = Alice public mixed with Bob private
+  compare the two secrets
+  HKDF makes the same AES key on both sides
+  Alice AES-GCM encrypts a message to Bob
+  Bob decrypts and reads it
+  Bob AES-GCM encrypts a reply to Alice
+  Alice decrypts and reads it
+</pre>
+<div class="note">
+  The C demo uses real P-256 keys. The tiny curve in Part 4 is only for
+  learning the math by hand.
+  Build and run:
+  <code>cd src/Week6</code>, <code>make</code>, <code>./02_ECDH_agree</code>.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 12 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What is ECDH for?</td>
+<td>Two parties create the same secret over a public network, using elliptic-curve keys.</td>
+</tr>
+<tr>
+<td>Does ECDH encrypt the message?</td>
+<td>ECDH creates a shared secret. HKDF makes an AES key. AES-GCM encrypts the message.</td>
+</tr>
+<tr>
+<td>What is public in ECDH?</td>
+<td>The curve, <code>G</code>, and the public points <code>QA</code> and <code>QB</code>.</td>
+</tr>
+<tr>
+<td>What stays secret?</td>
+<td>The private scalars <code>dA</code> and <code>dB</code>, the shared secret, and the AES key.</td>
+</tr>
+<tr>
+<td>How does Alice make her public value?</td>
+<td><code>QA = dA * G</code>.</td>
+</tr>
+<tr>
+<td>How does Alice compute the shared secret?</td>
+<td><code>S = dA * QB</code>.</td>
+</tr>
+<tr>
+<td>How does Bob compute the shared secret?</td>
+<td><code>S = dB * QA</code>.</td>
+</tr>
+<tr>
+<td>Why are those two secrets equal?</td>
+<td>Both equal <code>(dA * dB) * G</code>.</td>
+</tr>
+<tr>
+<td>What is the tiny example secret point?</td>
+<td>With <code>G = (2, 4)</code>, <code>dA = 3</code>, <code>dB = 5</code>, the secret point is <code>(5, 9)</code>.</td>
+</tr>
+<tr>
+<td>How large is a P-256 public key in this demo?</td>
+<td>65 uncompressed bytes.</td>
+</tr>
+<tr>
+<td>How does Alice get Bob’s public key?</td>
+<td>Bob sends the 65 public-key bytes. Alice imports them.</td>
+</tr>
+<tr>
+<td>Does ECDH prove who the other side is?</td>
+<td>ECDH needs authentication, such as a signature or certificate.</td>
+</tr>
+<tr>
+<td>What comes after ECDH in Week 6?</td>
+<td>X25519. See <code>Week6_X25519_Notes.html</code>.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  public curve and G → private scalars stay secret → publish QA and QB →
+  both sides compute the same S → S is never sent → HKDF makes the AES key →
+  AES-GCM protects the messages → authenticate the ECDH public keys so a
+  middle person cannot swap them.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 6 ECDH on P-256 Notes • Beginner explanation of the shared secret and message flow
+</footer>
+
+</body>
+</html>

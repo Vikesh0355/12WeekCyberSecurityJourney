@@ -258,8 +258,9 @@
       <h2>Progress map</h2>
       <p>
         Weeks 1 to 5 are complete and on track. Each of those weeks also
-        includes extra hands-on work and recap notes. Week 6 has started with
-        classic Diffie-Hellman theory and the C demo. Weeks 7 to 12 are still ahead.
+        includes extra hands-on work and recap notes. Week 6 has classic
+        Diffie-Hellman, ECDH on P-256, and X25519.
+        Weeks 7 to 12 are still ahead.
       </p>
       <div class="table-wrap">
         <table>
@@ -296,7 +297,7 @@
           <tr>
             <td>Week 6</td>
             <td>Key exchange: DH, ECDH, X25519</td>
-            <td>In progress. Classic DH theory and C demo started</td>
+            <td>Complete. Classic DH, ECDH on P-256, and X25519</td>
           </tr>
           <tr>
             <td>Week 7</td>
@@ -592,7 +593,7 @@
 
       <div class="week">
         <h3>Week 6: Key Exchange</h3>
-        <div class="status status-next">In progress</div>
+        <div class="status status-done">Complete</div>
         <p><strong>Job:</strong> Let two parties compute the same secret without sending the secret itself.</p>
         <p><strong>Topics:</strong> Diffie-Hellman, ECDH, and X25519.</p>
         <p><strong>Study order:</strong> classic Diffie-Hellman first, then ECDH, then X25519.</p>
@@ -607,16 +608,20 @@
           <li>Shared secrets</li>
           <li>Forward secrecy</li>
         </ul>
-        <h4>Started</h4>
+        <h4>Completed hands-on</h4>
         <ul>
           <li>Classic DH theory page: <a href="src/Week6/Week6_DH_Notes.html"><code>Week6_DH_Notes.html</code></a></li>
           <li>Classic DH C demo: <a href="src/Week6/01_DH_agree.c"><code>01_DH_agree.c</code></a></li>
+          <li>ECDH theory page: <a href="src/Week6/Week6_ECDH_Notes.html"><code>Week6_ECDH_Notes.html</code></a></li>
+          <li>ECDH C demo: <a href="src/Week6/02_ECDH_agree.c"><code>02_ECDH_agree.c</code></a></li>
+          <li>X25519 theory page: <a href="src/Week6/Week6_X25519_Notes.html"><code>Week6_X25519_Notes.html</code></a></li>
+          <li>X25519 C demo: <a href="src/Week6/03_X25519_agree.c"><code>03_X25519_agree.c</code></a></li>
           <li>Week 6 notes: <a href="src/Week6/Notes.txt"><code>src/Week6/Notes.txt</code></a></li>
         </ul>
-        <p><strong>Hands-on:</strong> Create a shared secret between two parties. The secret is computed on both sides and is never sent.</p>
+        <p><strong>Hands-on:</strong> Create a shared secret between two parties. The secret is computed on both sides and is never sent. The ECDH and X25519 demos then derive an AES key and exchange messages.</p>
         <p>
-          wolfSSL on this machine already includes DH, and it is also built with
-          <code>--enable-curve25519</code>, so X25519 demos can be added later.
+          wolfSSL on this machine already includes DH, ECC, and
+          <code>--enable-curve25519</code>.
         </p>
         <p><strong>Outcome:</strong> Understand how TLS establishes session keys.</p>
       </div>
@@ -868,7 +873,7 @@
     <footer>
       <p class="small-note">
         Roadmap updated after the Week 1 to Week 5 review. Weeks 1-5 are complete.
-        Week 6 has started with classic Diffie-Hellman theory and the C demo.
+        Week 6 has classic Diffie-Hellman, ECDH on P-256, and X25519.
       </p>
     </footer>
   </div>

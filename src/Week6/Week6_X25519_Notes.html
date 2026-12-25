@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 6 - X25519 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 6 — X25519 explained slowly</h1>
+  <p>A beginner page for Curve25519 keys, the shared secret, and the complete message flow</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 6</div>
+  <div class="tag">X25519</div>
+  <div class="tag">Curve25519</div>
+  <div class="tag">Shared secret</div>
+  <div class="tag">AES-GCM</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Classic Diffie-Hellman and ECDH on P-256 came first. Those pages are
+    <a href="Week6_DH_Notes.html">Week6_DH_Notes.html</a> and
+    <a href="Week6_ECDH_Notes.html">Week6_ECDH_Notes.html</a>.
+    Week 5 already used Ed25519 for signatures. That page is
+    <a href="../Week5/Week5_Ed25519_Notes.html">Week5_Ed25519_Notes.html</a>.
+    X25519 is the key-exchange partner of Ed25519.
+    The main idea is: both sides compute the same secret, the secret is never
+    sent, then a KDF turns that secret into an AES key for message exchange.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from zero</a></li>
+      <li><a href="#family">Part 2 — Curve25519, X25519, and Ed25519</a></li>
+      <li><a href="#keys">Part 3 — Private bytes, clamping, and the public key</a></li>
+      <li><a href="#clamp">Part 4 — Tiny clamping example</a></li>
+      <li><a href="#values">Part 5 — Public values and secret values</a></li>
+      <li><a href="#secret">Part 6 — Why both sides get the same secret</a></li>
+      <li><a href="#hard">Part 7 — Why an outsider cannot copy the secret</a></li>
+      <li><a href="#sizes">Part 8 — Real X25519 sizes</a></li>
+      <li><a href="#auth">Part 9 — X25519 needs identity, and why forward secrecy matters</a></li>
+      <li><a href="#used">Part 10 — Complete flow: keys, secret, then messages</a></li>
+      <li><a href="#compare">Part 11 — Classic DH, ECDH, and X25519</a></li>
+      <li><a href="#api">Part 12 — wolfSSL APIs used by the X25519 program</a></li>
+      <li><a href="#revision">Part 13 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from zero</h2>
+<p>
+Week 6 already showed two ways for Alice and Bob to agree on a secret:
+classic Diffie-Hellman, then ECDH on P-256.
+X25519 is the third way. It keeps the same Week 6 job.
+</p>
+<pre>Alice and Bob agree on a secret
+over a public network
+without ever sending that secret.
+</pre>
+<p>
+Each person still keeps a private value. Each person still publishes a
+public value. Each person still mixes their own private value with the
+other public value. Both mixes produce the same secret.
+</p>
+
+<table>
+<tr><th>Question</th><th>ECDH on P-256</th><th>X25519</th></tr>
+<tr>
+<td>Public playing field</td>
+<td>Curve P-256 and starting point <code>G</code></td>
+<td>Curve25519 and its public base point</td>
+</tr>
+<tr>
+<td>Private value</td>
+<td>32-byte secret scalar</td>
+<td>32 secret bytes, then clamped</td>
+</tr>
+<tr>
+<td>Public value</td>
+<td>65 uncompressed bytes: <code>0x04 || X || Y</code></td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>Shared secret</td>
+<td>32 bytes</td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>Does the algorithm encrypt the message?</td>
+<td>No. A later cipher encrypts.</td>
+<td>No. A later cipher encrypts.</td>
+</tr>
+</table>
+
+<div class="note">
+  X25519 is a key-agreement algorithm. Its job is to create a shared secret.
+  The C demo then continues: HKDF makes an AES-GCM key, and AES-GCM protects
+  the messages.
+</div>
+</section>
+
+<section id="family" class="card">
+<h2>Part 2 — Curve25519, X25519, and Ed25519</h2>
+<p>
+These three names belong together. They are easy to mix up.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th><th>Week</th></tr>
+<tr>
+<td>Curve25519</td>
+<td>The elliptic-curve family. The prime field uses <code>2^255 - 19</code>.</td>
+<td>Used by both Week 5 and Week 6</td>
+</tr>
+<tr>
+<td>Ed25519</td>
+<td>The signature algorithm on the Edwards form of that family.</td>
+<td>Week 5 preview, Week 7 signatures</td>
+</tr>
+<tr>
+<td>X25519</td>
+<td>The key-agreement algorithm on the Montgomery form of that family.</td>
+<td>This Week 6 page</td>
+</tr>
+</table>
+
+<pre>Same curve family
+  Ed25519  -> sign and verify
+  X25519   -> agree a shared secret
+</pre>
+
+<p>
+Ed25519 and X25519 are partners. One proves who signed a message.
+The other lets two parties create a shared secret.
+TLS can use both: Ed25519 or another signature to authenticate the
+handshake, and X25519 to create the session secret.
+</p>
+
+<div class="note">
+  Do not use an Ed25519 signing key as an X25519 key in this course.
+  The two algorithms share a family, and they still have different jobs
+  and different key formats.
+</div>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 3 — Private bytes, clamping, and the public key</h2>
+<p>
+X25519 key generation starts with 32 secret random bytes.
+wolfSSL then clamps those bytes. Clamping is a small bit cleanup.
+After clamping, the private value is in the standard X25519 form.
+</p>
+<pre>RNG
+  -> 32 secret random bytes
+
+clamp those bytes
+  -> X25519 private key
+
+private key mixed with the public base point
+  -> 32-byte public key
+</pre>
+<p>
+The public key is 32 bytes. That is shorter than a P-256 uncompressed
+public key, which is 65 bytes. X25519 publishes one field value, often
+called the u-coordinate. The C demo treats that 32-byte value as the
+public key that can be sent.
+</p>
+<p>
+Going from the private bytes to the public key is easy for the owner.
+Going from the public key back to the private bytes is hard.
+That is why the 32-byte public key can be shared.
+</p>
+
+<h3>X25519 clamping rules</h3>
+<p>
+wolfSSL uses the RFC 7748 clamp:
+</p>
+<ul>
+<li>Clear the lowest 3 bits of the first byte.</li>
+<li>Clear the highest bit of the last byte.</li>
+<li>Set the second-highest bit of the last byte.</li>
+</ul>
+<pre>priv[0]  &= 248;   /* clear the lowest 3 bits of the first byte */
+priv[31] &= 127;   /* clear the highest bit of the last byte */
+priv[31] |= 64;    /* set the second-highest bit of the last byte */
+</pre>
+<p>
+Ed25519 clamping is similar, and the last-byte mask is different.
+Ed25519 uses <code>az[31] &= 63</code>. X25519 uses
+<code>priv[31] &= 127</code>.
+The C demo does not clamp by hand. <code>wc_curve25519_make_key()</code>
+creates the random bytes and clamps them.
+</p>
+</section>
+
+<section id="clamp" class="card">
+<h2>Part 4 — Tiny clamping example</h2>
+<p>
+A full tiny X25519 example with small decimal points, like the classic DH
+<code>p = 23</code> demo, is not practical here. Real Curve25519 uses a
+255-bit field. The clamping step is the small arithmetic you can follow
+by hand.
+</p>
+
+<h3>First byte: clear the lowest 3 bits</h3>
+<p>
+<code>248</code> is binary <code>11111000</code>.
+AND with 248 keeps the top 5 bits and clears the bottom 3 bits.
+</p>
+<pre>random first byte    = 183 = 10110111
+248                  =       11111000
+183 AND 248          = 176 = 10110000
+</pre>
+<p>
+The lowest 3 bits changed from <code>111</code> to <code>000</code>.
+</p>
+
+<h3>Last byte: clear the top bit and set the next bit</h3>
+<p>
+<code>127</code> is binary <code>01111111</code>.
+AND with 127 clears the highest bit.
+Then OR with <code>64</code>, binary <code>01000000</code>, sets the
+second-highest bit.
+</p>
+<pre>random last byte     = 183 = 10110111
+127                  =       01111111
+183 AND 127          =  55 = 00110111
+
+55                   =       00110111
+64                   =       01000000
+55 OR 64             = 119 = 01110111
+</pre>
+<p>
+After this cleanup, the highest bit is 0 and the second-highest bit is 1.
+That is the X25519 last-byte form.
+</p>
+
+<div class="warn">
+  This tiny clamp uses one byte at a time. Real X25519 clamps all 32
+  private bytes with the same first-byte and last-byte rules.
+</div>
+</section>
+
+<section id="values" class="card">
+<h2>Part 5 — Public values and secret values</h2>
+<p>
+X25519 uses the public Curve25519 parameters. Everyone already knows the
+curve and the public base point.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th><th>Who may see it</th></tr>
+<tr>
+<td>Curve25519</td>
+<td>The public playing field.</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Base point</td>
+<td>The public starting value that everyone mixes with a private key.</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Alice private key</td>
+<td>Alice’s 32 secret bytes, after clamping.</td>
+<td>Only Alice</td>
+</tr>
+<tr>
+<td>Bob private key</td>
+<td>Bob’s 32 secret bytes, after clamping.</td>
+<td>Only Bob</td>
+</tr>
+<tr>
+<td>Alice public key</td>
+<td>32 bytes made from Alice’s private key and the base point.</td>
+<td>Public. Alice sends this to Bob.</td>
+</tr>
+<tr>
+<td>Bob public key</td>
+<td>32 bytes made from Bob’s private key and the base point.</td>
+<td>Public. Bob sends this to Alice.</td>
+</tr>
+<tr>
+<td>Shared secret <code>S</code></td>
+<td>The same 32-byte value computed on both sides.</td>
+<td>Secret. It is computed locally and is never sent.</td>
+</tr>
+</table>
+
+<pre>Public values both sides publish:
+  Alice public key = 32 bytes
+  Bob public key   = 32 bytes
+
+Secret values each side keeps:
+  Alice private key stays with Alice
+  Bob private key stays with Bob
+  S stays on both machines after the agreement
+</pre>
+
+<p>
+On a real network, Alice’s public key is ordinary bytes.
+Bob receives those 32 bytes, imports them, and then computes the shared
+secret. Alice does the same with Bob’s 32 public bytes.
+</p>
+</section>
+
+<section id="secret" class="card">
+<h2>Part 6 — Why both sides get the same secret</h2>
+<p>
+The two mixes look different. They produce the same secret because the
+private values can be applied in either order.
+</p>
+<pre>Alice:
+  S = Alice private mixed with Bob public
+
+Bob:
+  S = Bob private mixed with Alice public
+</pre>
+<p>
+This is the same shared-secret idea as classic DH and ECDH.
+Classic DH mixed modular powers. ECDH mixed P-256 points.
+X25519 mixes Curve25519 values.
+</p>
+
+<h3>A two-person picture</h3>
+<pre>Public: Curve25519 and the base point
+
+Alice: private key, public key
+Bob:   private key, public key
+
+Alice sends her 32-byte public key to Bob
+Bob sends his 32-byte public key to Alice
+
+Alice: Bob public mixed with Alice private  -> secret S
+Bob:   Alice public mixed with Bob private  -> same secret S
+</pre>
+<p>
+The C demo checks that Alice’s 32 secret bytes equal Bob’s 32 secret bytes.
+That match is the working check.
+</p>
+</section>
+
+<section id="hard" class="card">
+<h2>Part 7 — Why an outsider cannot copy the secret</h2>
+<p>
+An outsider can copy every public value: the curve, the base point,
+Alice’s public key, and Bob’s public key.
+</p>
+<p>
+To compute the shared secret the same way Alice or Bob does, the outsider
+still needs one private key.
+</p>
+<pre>Need Alice private key from Alice public key
+or
+Need Bob private key from Bob public key
+</pre>
+<p>
+Finding that private key from the public key is the elliptic-curve discrete
+logarithm problem on Curve25519. That search is not practical.
+</p>
+
+<table>
+<tr><th>Easy direction</th><th>Hard direction</th></tr>
+<tr>
+<td>Know the private key, compute the public key</td>
+<td>Know the public key, recover the private key</td>
+</tr>
+<tr>
+<td>Know one private key and the other public key, compute <code>S</code></td>
+<td>Know only the two public keys, compute <code>S</code></td>
+</tr>
+</table>
+</section>
+
+<section id="sizes" class="card">
+<h2>Part 8 — Real X25519 sizes</h2>
+<table>
+<tr><th>Item</th><th>X25519 size in this demo</th></tr>
+<tr>
+<td>Private key</td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>Public key</td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>Shared secret</td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>AES-GCM key after HKDF</td>
+<td>16 bytes</td>
+</tr>
+</table>
+
+<pre>Alice public key, can be sent:  32 bytes
+Bob public key, can be sent:    32 bytes
+Shared secret, never sent:      32 bytes
+</pre>
+
+<div class="note">
+  Compare this with P-256 ECDH. P-256 public keys in the Week 6 demo are
+  65 uncompressed bytes. X25519 public keys are 32 bytes.
+  Both shared secrets are 32 bytes.
+</div>
+</section>
+
+<section id="auth" class="card">
+<h2>Part 9 — X25519 needs identity, and why forward secrecy matters</h2>
+
+<h3>Unauthenticated X25519</h3>
+<p>
+X25519 proves that two sides can compute the same secret.
+It does not prove who the other side is.
+</p>
+<p>
+If Alice only receives a 32-byte public key, she still needs to know that
+the key really came from Bob. Otherwise a middle person can run one X25519
+with Alice and another X25519 with Bob.
+</p>
+<pre>Alice thinks she agreed a secret with Bob.
+Bob thinks he agreed a secret with Alice.
+The middle person may actually hold both secrets.
+</pre>
+<p>
+TLS stops that by authenticating the handshake. The server certificate and
+signature prove who sent the X25519 public key. Signatures are Week 7.
+Certificates are Week 8. TLS uses those tools together with X25519.
+</p>
+
+<h3>Forward secrecy</h3>
+<p>
+Forward secrecy means: if a long-term key is stolen later, old session
+traffic still stays protected.
+</p>
+<p>
+Ephemeral X25519 gives forward secrecy. Each session creates fresh private
+keys, computes a fresh shared secret, then throws the one-time private keys
+away. A later theft of a long-term signing key does not recreate those old
+X25519 secrets.
+</p>
+<div class="note">
+  The Week 6 C demo creates fresh Alice and Bob key pairs in memory, uses
+  them for one agreement, then releases them. That is the ephemeral pattern.
+</div>
+</section>
+
+<section id="used" class="card">
+<h2>Part 10 — Complete flow: keys, secret, then messages</h2>
+<p>
+The X25519 demo follows the same complete study flow as the ECDH demo:
+key generation, public-key exchange, shared secret, then message exchange.
+</p>
+
+<table>
+<tr><th>Step</th><th>Who does it</th><th>What travels</th></tr>
+<tr>
+<td>Generate X25519 key pairs</td>
+<td>Alice and Bob, locally</td>
+<td>Nothing yet</td>
+</tr>
+<tr>
+<td>Export public keys</td>
+<td>Alice and Bob</td>
+<td>32-byte public keys</td>
+</tr>
+<tr>
+<td>Import the other public key</td>
+<td>Each side, after receive</td>
+<td>The other public key has arrived</td>
+</tr>
+<tr>
+<td>Compute <code>S</code></td>
+<td>Both sides, locally</td>
+<td>Nothing. <code>S</code> stays local.</td>
+</tr>
+<tr>
+<td>HKDF-SHA256</td>
+<td>Both sides, locally</td>
+<td>Nothing. The AES key stays local.</td>
+</tr>
+<tr>
+<td>AES-GCM encrypt a message</td>
+<td>Sender</td>
+<td>Nonce, ciphertext, and tag. The nonce and tag are public.</td>
+</tr>
+<tr>
+<td>AES-GCM decrypt</td>
+<td>Receiver, only if the tag is valid</td>
+<td>Nothing extra. The recovered message stays with the receiver.</td>
+</tr>
+</table>
+
+<h3>Why HKDF is needed</h3>
+<p>
+The X25519 shared secret is 32 bytes. AES-128-GCM wants a 16-byte key.
+The shared secret is also raw key material. HKDF turns it into a working
+AES key that both sides can rebuild from the same inputs.
+</p>
+<pre>X25519 shared secret
+    -> HKDF-SHA256
+    -> AES-128 key
+    -> AES-GCM protects the message
+</pre>
+
+<h3>What the demo sends, and what it keeps</h3>
+<pre>Can be sent:
+  Alice public key
+  Bob public key
+  AES-GCM nonce
+  ciphertext
+  authentication tag
+
+Stay local:
+  Alice private key
+  Bob private key
+  shared secret
+  AES key
+</pre>
+<p>
+In <code>03_X25519_agree.c</code> both parties still live in one process.
+The program copies the exported 32-byte public keys from one side to the
+other. That copy stands in for the network receive.
+</p>
+</section>
+
+<section id="compare" class="card">
+<h2>Part 11 — Classic DH, ECDH, and X25519</h2>
+<table>
+<tr><th>Algorithm</th><th>Math family</th><th>Public value</th><th>Week 6 file</th></tr>
+<tr>
+<td>Classic Diffie-Hellman</td>
+<td>Finite field, prime <code>p</code> and generator <code>g</code></td>
+<td>256 bytes in the FFDHE-2048 demo</td>
+<td><code>01_DH_agree.c</code></td>
+</tr>
+<tr>
+<td>ECDH on P-256</td>
+<td>Elliptic curve P-256</td>
+<td>65 uncompressed bytes</td>
+<td><code>02_ECDH_agree.c</code></td>
+</tr>
+<tr>
+<td>X25519</td>
+<td>Curve25519</td>
+<td>32 bytes</td>
+<td><code>03_X25519_agree.c</code></td>
+</tr>
+</table>
+<p>
+All three create a shared secret. The secret is never sent.
+The X25519 and ECDH demos then use that secret to protect messages.
+</p>
+</section>
+
+<section id="api" class="card">
+<h2>Part 12 — wolfSSL APIs used by the X25519 program</h2>
+<p>
+<code>03_X25519_agree.c</code> runs X25519 with wolfCrypt.
+This wolfSSL build already includes Curve25519, HKDF, and AES-GCM.
+</p>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the random number generator.</td><td>0</td></tr>
+<tr><td><code>wc_curve25519_init()</code></td><td>Prepare an empty X25519 key object.</td><td>0</td></tr>
+<tr><td><code>wc_curve25519_make_key()</code></td><td>Create a 32-byte private key and the matching public key.</td><td>0</td></tr>
+<tr><td><code>wc_curve25519_export_public()</code></td><td>Export the 32-byte public key.</td><td>0</td></tr>
+<tr><td><code>wc_curve25519_import_public()</code></td><td>Rebuild a public key from those 32 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_curve25519_shared_secret()</code></td><td>Mix local private key with the other public key and write the shared secret.</td><td>0</td></tr>
+<tr><td><code>wc_HKDF()</code></td><td>Turn the shared secret into a 16-byte AES key.</td><td>0</td></tr>
+<tr><td><code>wc_AesGcmEncrypt()</code></td><td>Encrypt the message and write the tag.</td><td>0</td></tr>
+<tr><td><code>wc_AesGcmDecrypt()</code></td><td>Check the tag, then decrypt only if the tag is valid.</td><td>0</td></tr>
+<tr><td><code>wc_curve25519_free()</code></td><td>Release the X25519 key object.</td><td>void</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+<pre>03_X25519_agree.c
+  generate Alice X25519 pair
+  generate Bob X25519 pair
+  export both 32-byte public keys
+  import the other public key on each side
+  Alice: S = Bob public mixed with Alice private
+  Bob:   S = Alice public mixed with Bob private
+  compare the two secrets
+  HKDF makes the same AES key on both sides
+  Alice AES-GCM encrypts a message to Bob
+  Bob decrypts and reads it
+  Bob AES-GCM encrypts a reply to Alice
+  Alice decrypts and reads it
+</pre>
+<div class="note">
+  The C demo uses real X25519 keys.
+  Build and run:
+  <code>cd src/Week6</code>, <code>make</code>, <code>./03_X25519_agree</code>.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 13 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What is X25519 for?</td>
+<td>Two parties create the same secret over a public network, using Curve25519 keys.</td>
+</tr>
+<tr>
+<td>How is X25519 related to Ed25519?</td>
+<td>They share the Curve25519 family. Ed25519 signs. X25519 agrees a secret.</td>
+</tr>
+<tr>
+<td>Does X25519 encrypt the message?</td>
+<td>X25519 creates a shared secret. HKDF makes an AES key. AES-GCM encrypts the message.</td>
+</tr>
+<tr>
+<td>What is public in X25519?</td>
+<td>The curve, the base point, and the two 32-byte public keys.</td>
+</tr>
+<tr>
+<td>What stays secret?</td>
+<td>The private keys, the shared secret, and the AES key.</td>
+</tr>
+<tr>
+<td>How large is an X25519 public key?</td>
+<td>32 bytes.</td>
+</tr>
+<tr>
+<td>How does Alice get Bob’s public key?</td>
+<td>Bob sends the 32 public-key bytes. Alice imports them.</td>
+</tr>
+<tr>
+<td>What does clamping do?</td>
+<td>It cleans a few bits of the 32 private bytes so the key is in standard X25519 form.</td>
+</tr>
+<tr>
+<td>Does X25519 prove who the other side is?</td>
+<td>X25519 needs authentication, such as a signature or certificate.</td>
+</tr>
+<tr>
+<td>What is forward secrecy?</td>
+<td>Old session secrets stay safe even if a long-term key is stolen later. Ephemeral X25519 helps with that.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  public Curve25519 parameters → private keys stay secret → publish the
+  32-byte public keys → both sides compute the same S → S is never sent →
+  HKDF makes the AES key → AES-GCM protects the messages → authenticate the
+  X25519 public keys so a middle person cannot swap them.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 6 X25519 Notes • Beginner explanation of the shared secret and message flow
+</footer>
+
+</body>
+</html>

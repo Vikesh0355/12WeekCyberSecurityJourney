@@ -8,38 +8,57 @@ Two parties compute the same shared secret.
 The secret itself is never sent.
 
 Week 6 starts with classic Diffie-Hellman.
-ECDH and X25519 come after that.
+ECDH on P-256 comes next.
+X25519 comes after that.
 
 Classic DH uses a public prime p and a public generator g.
 Each side keeps a private exponent and publishes a public value:
 
   public value = g^private mod p
 
-Each side then mixes its own private exponent with the other
-public value. Both sides get the same secret:
+ECDH uses a public curve and a public starting point G.
+Each side keeps a private scalar and publishes a public point:
 
+  public point = private * G
+
+X25519 uses Curve25519. Each side keeps a 32-byte private key
+and publishes a 32-byte public key.
+
+Each side then mixes its own private value with the other
+public value. Both sides get the same secret.
+
+Classic DH:
   S = other_public^own_private mod p
+
+ECDH and X25519:
+  S = own_private mixed with other_public
 
 B is (g^b) mod p. Alice still writes (g^b)^a mod p because
 (x mod p)^k mod p equals x^k mod p. Reducing before or after
 the power gives the same remainder.
 
-DH does not encrypt a message. A later KDF turns S into AES keys.
-Unauthenticated DH does not prove who the other side is.
+DH, ECDH, and X25519 do not encrypt a message by themselves.
+A later KDF turns S into AES keys.
+Unauthenticated key exchange does not prove who the other side is.
 TLS later uses signatures and certificates to authenticate the
-DH public values.
+public values.
+
+X25519 is the key-exchange partner of Ed25519.
+Ed25519 signs. X25519 agrees a shared secret.
 
 Topics
 ------
 - Classic Diffie-Hellman
 - Public p and g
 - Private exponents and public DH values
+- ECDH on P-256
+- Public curve points
+- X25519 / Curve25519
 - Shared secret
 - Discrete logarithm, at beginner level
-- Why DH needs authentication
+- Why key exchange needs authentication
 - Forward secrecy
-- ECDH, later
-- X25519, later
+- HKDF and AES-GCM after the shared secret
 
 Hands-on files
 --------------
@@ -47,17 +66,39 @@ Hands-on files
                        compute the shared secret on both sides, and
                        check that the two secrets match
 
-Recap page
-----------
-Week6_DH_Notes.html    Beginner classic Diffie-Hellman explanation
+02_ECDH_agree.c        Generate Alice and Bob P-256 key pairs,
+                       export and import the public keys,
+                       compute the shared secret on both sides,
+                       derive an AES-128 key with HKDF,
+                       then exchange AES-GCM messages both ways
 
-Tiny example
-------------
+03_X25519_agree.c      Generate Alice and Bob X25519 key pairs,
+                       export and import the 32-byte public keys,
+                       compute the shared secret on both sides,
+                       derive an AES-128 key with HKDF,
+                       then exchange AES-GCM messages both ways
+
+Recap pages
+-----------
+Week6_DH_Notes.html      Beginner classic Diffie-Hellman explanation
+Week6_ECDH_Notes.html    Beginner ECDH on P-256 explanation
+Week6_X25519_Notes.html  Beginner X25519 explanation
+
+Tiny classic DH example
+-----------------------
 p = 23
 g = 5
 Alice private a = 6, public A = 8
 Bob private b = 15, public B = 19
 Shared secret S = 2
+
+Tiny ECDH example
+-----------------
+curve: y^2 = x^3 + x + 6 over the prime field 11
+G = (2, 4)
+Alice private dA = 3, public QA = (8, 8)
+Bob private dB = 5, public QB = (3, 5)
+Shared secret point S = (5, 9)
 
 Build
 -----
@@ -65,6 +106,8 @@ cd src/Week6
 make
 make clean
 ./01_DH_agree
+./02_ECDH_agree
+./03_X25519_agree
 
 Classic DH in this demo
 -----------------------
@@ -78,19 +121,76 @@ Classic DH in this demo
 - The program prints only the first 16 bytes of public values and secrets
 - Private exponents and shared secrets are never sent
 
+ECDH in this demo
+-----------------
+- Curve: P-256, also called secp256r1
+- Private scalar: 32 bytes
+- Public key: 65 uncompressed bytes, 0x04 || X || Y
+- Shared secret: 32 bytes
+- AES-GCM key after HKDF: 16 bytes
+- Alice and Bob each generate a fresh key pair
+- Each side exports its public key, then imports the other public key
+- Each side computes the secret from its own private key and the
+  other public key
+- HKDF-SHA256 turns the shared secret into the same AES-128 key
+- Alice sends one AES-GCM message, Bob decrypts it
+- Bob sends one AES-GCM reply, Alice decrypts it
+- Private keys, shared secrets, and AES keys are never sent
+- The program prints only the first 16 bytes of public keys and secrets
+
+X25519 in this demo
+-------------------
+- Curve: Curve25519
+- Private key: 32 bytes, clamped by wolfSSL
+- Public key: 32 bytes
+- Shared secret: 32 bytes
+- AES-GCM key after HKDF: 16 bytes
+- Alice and Bob each generate a fresh key pair
+- Each side exports its public key, then imports the other public key
+- Each side computes the secret from its own private key and the
+  other public key
+- HKDF-SHA256 turns the shared secret into the same AES-128 key
+- Alice sends one AES-GCM message, Bob decrypts it
+- Bob sends one AES-GCM reply, Alice decrypts it
+- Private keys, shared secrets, and AES keys are never sent
+- The program prints only the first 16 bytes of public keys and secrets
+- X25519 clamping: first byte &= 248, last byte &= 127, last byte |= 64
+
 wolfSSL APIs
 ------------
+Classic DH:
 wc_InitRng(), wc_FreeRng()
 wc_InitDhKey(), wc_DhSetNamedKey()
 wc_DhGenerateKeyPair(), wc_DhAgree(), wc_FreeDhKey()
 
+ECDH:
+wc_InitRng(), wc_FreeRng()
+wc_ecc_init(), wc_ecc_make_key_ex(), wc_ecc_set_rng()
+wc_ecc_export_x963(), wc_ecc_import_x963_ex()
+wc_ecc_shared_secret(), wc_ecc_free()
+wc_HKDF()
+wc_AesInit(), wc_AesGcmSetKey(), wc_AesGcmEncrypt(), wc_AesGcmDecrypt()
+wc_AesFree()
+
+X25519:
+wc_InitRng(), wc_FreeRng()
+wc_curve25519_init(), wc_curve25519_make_key()
+wc_curve25519_export_public(), wc_curve25519_import_public()
+wc_curve25519_shared_secret(), wc_curve25519_free()
+wc_HKDF()
+wc_AesInit(), wc_AesGcmSetKey(), wc_AesGcmEncrypt(), wc_AesGcmDecrypt()
+wc_AesFree()
+
 Key reminders
 -------------
 - p and g are public.
-- Private exponents stay secret.
-- Public DH values can be sent.
+- The P-256 curve and G are public.
+- Curve25519 parameters are public.
+- Private exponents and private scalars stay secret.
+- Public DH values, public ECDH keys, and public X25519 keys can be sent.
 - The shared secret is computed on both sides and is never sent.
-- Use a large prime in real DH. The tiny example is only for learning.
-- Ephemeral DH keys help with forward secrecy.
-- This wolfSSL build already includes DH. FFDHE 2048 params are enabled.
+- Use a large prime in real DH. The tiny examples are only for learning.
+- Ephemeral keys help with forward secrecy.
+- This wolfSSL build already includes DH, ECC, Curve25519, HKDF, and AES-GCM.
+- FFDHE 2048 params are enabled.
 - Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.

@@ -10,10 +10,16 @@ LDFLAGS = -L$(WOLFSSL)/src/.libs \
 
 LIBS = -lwolfssl
 
-all: 01_DH_agree
+all: 01_DH_agree 02_ECDH_agree 03_X25519_agree
 
 01_DH_agree: 01_DH_agree.c
 	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
 
+02_ECDH_agree: 02_ECDH_agree.c
+	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
+
+03_X25519_agree: 03_X25519_agree.c
+	$(CC) $(CFLAGS) $< $(LDFLAGS) $(LIBS) -o $@
+
 clean:
-	rm -f 01_DH_agree
+	rm -f 01_DH_agree 02_ECDH_agree 03_X25519_agree
