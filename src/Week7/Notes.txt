@@ -11,11 +11,14 @@ Encryption hides a message.
 A signature does not hide the message. The message can stay readable.
 
 Week 7 starts with RSA signatures.
-ECDSA on P-256 comes next.
+ECDSA on P-256 is the next hands-on step.
 Ed25519 is reviewed after that, from the Week 5 preview.
 
 Week 5 RSA used the public key to encrypt and the private key to decrypt.
 Week 7 RSA uses the private key to sign and the public key to verify.
+
+Week 5 P-256 hid a short message. Week 6 P-256 made a shared secret.
+Week 7 P-256 signs with the private key and verifies with the public key.
 
 Pre-study pages
 ---------------
@@ -29,6 +32,8 @@ Topics
 - Hash first, then sign
 - RSA PKCS#1 v1.5 signatures with SHA-256
 - Difference between RSA encrypt and RSA sign
+- ECDSA on P-256
+- ECDSA nonce k
 - Tamper reject for a changed message or signature
 - Non-repudiation, at beginner level
 - Why a valid signature still needs a trusted public key
@@ -40,10 +45,16 @@ Hands-on files
 02_RSA_sign.c      Load those files, sign with the private key,
                    verify with the public key, then reject a changed
                    message and a changed signature
+03_ECC_keygen.c    Generate P-256 and save week7_ecc_public.pem
+                   and week7_ecc_private.pem
+04_ECDSA_sign.c    Load those files, hash with SHA-256, sign with
+                   the private key, verify with the public key, then
+                   reject a changed message and a changed signature
 
-Recap page
-----------
-Week7_RSA_Notes.html     Beginner RSA signature explanation
+Recap pages
+-----------
+Week7_RSA_Notes.html       Beginner RSA signature explanation
+Week7_ECDSA_Notes.html     Beginner ECDSA P-256 explanation
 
 Build
 -----
@@ -52,6 +63,8 @@ make
 make clean
 ./01_RSA_keygen
 ./02_RSA_sign
+./03_ECC_keygen
+./04_ECDSA_sign
 
 RSA signatures in this demo
 ---------------------------
@@ -63,16 +76,16 @@ RSA signatures in this demo
 - Private key signs. Public key verifies.
 - The message stays readable.
 
-Sign flow
----------
+RSA sign flow
+-------------
 message
   -> SHA-256 digest
   -> DigestInfo
   -> wc_RsaSSL_Sign() with the private key
   -> 256-byte signature
 
-Verify flow
------------
+RSA verify flow
+---------------
 received message
   -> SHA-256 digest
   -> DigestInfo
@@ -83,8 +96,40 @@ received signature
 A changed message changes the digest, so verify fails.
 A changed signature fails the RSA check.
 
+ECDSA on P-256 in this demo
+---------------------------
+- Curve: P-256
+- Private key size: 32 bytes
+- Hash: SHA-256, 32 bytes
+- ECDSA signs the digest itself. It does not use DigestInfo.
+- Signature: pair (r, s) stored as DER
+- Maximum DER signature size is often 72 bytes. The actual length can be a little smaller.
+- Private key signs. Public key verifies.
+- Each sign uses a fresh nonce k, so the same message can produce different signature bytes.
+- Verify still hashes the received message first, then checks the signature that arrived.
+- The message stays readable.
+
+ECDSA sign flow
+---------------
+message
+  -> SHA-256 digest
+  -> wc_ecc_sign_hash() with the private key
+  -> DER (r, s) signature
+
+ECDSA verify flow
+-----------------
+received message
+  -> SHA-256 digest
+received signature
+  -> wc_ecc_verify_hash() with the public key
+  -> accepted only if result is 1
+
+A changed message changes the digest, so verify fails.
+A changed signature fails the ECDSA check.
+
 wolfSSL APIs
 ------------
+RSA:
 wc_InitRng(), wc_FreeRng()
 wc_InitRsaKey(), wc_MakeRsaKey(), wc_RsaSetRNG()
 wc_RsaEncryptSize()
@@ -95,20 +140,30 @@ wc_HashGetOID(), wc_EncodeSignature()
 wc_RsaSSL_Sign(), wc_RsaSSL_Verify()
 wc_FreeRsaKey()
 
+ECDSA:
+wc_ecc_init(), wc_ecc_make_key_ex(), wc_ecc_size(), wc_ecc_set_rng()
+wc_EccPublicKeyToDer(), wc_EccKeyToDer()
+wc_EccPublicKeyDecode(), wc_EccPrivateKeyDecode()
+wc_Sha256Hash()
+wc_ecc_sig_size(), wc_ecc_sign_hash(), wc_ecc_verify_hash()
+wc_ecc_free()
+
 Key reminders
 -------------
 - Private key signs. Public key verifies.
 - RSA encrypt padding and RSA signature padding are different.
-- Hash first. RSA does not sign a long file directly.
+- Hash first. RSA and ECDSA do not sign a long file directly.
+- Verify hashes the received message first, then checks the signature.
+- ECDSA nonce k must stay secret and must not be reused.
 - Anyone with the public key can verify.
 - Only the private-key holder can create a valid signature.
 - A valid signature does not by itself prove whose public key this is.
   That binding is Week 8 PKI.
-- Run 01_RSA_keygen first so the Week 7 PEM files exist.
+- Run 01_RSA_keygen first so the Week 7 RSA PEM files exist.
+- Run 03_ECC_keygen first so the Week 7 ECC PEM files exist.
 - This wolfSSL build needs --enable-keygen for wc_MakeRsaKey().
 - Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.
 
 Still ahead in Week 7
 ---------------------
-ECDSA on P-256
 Ed25519 review from Week 5

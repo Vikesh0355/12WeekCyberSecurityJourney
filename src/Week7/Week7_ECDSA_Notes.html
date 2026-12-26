@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 7 - ECDSA on P-256 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 7 — ECDSA on P-256 explained slowly</h1>
+  <p>A beginner page for P-256 keys, ECDSA sign, verify, nonce <code>k</code>, and the Week 7 ECDSA programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 7</div>
+  <div class="tag">ECDSA</div>
+  <div class="tag">P-256</div>
+  <div class="tag">Sign</div>
+  <div class="tag">Verify</div>
+  <div class="tag">SHA-256</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read
+    <a href="Week7_Digital_Signature_Notes.html">Week7_Digital_Signature_Notes.html</a>
+    first if you have not already. Then read
+    <a href="Week7_RSA_Notes.html">Week7_RSA_Notes.html</a>
+    for the RSA hands-on step.
+    This page is the ECDSA hands-on step.
+    Week 5 used P-256 to hide a short message.
+    Week 6 used P-256 to make a shared secret.
+    Week 7 uses P-256 to prove who signed a message.
+    Ed25519 review comes after this ECDSA demo.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from the P-256 work you already did</a></li>
+      <li><a href="#keys">Part 2 — Same P-256 keys, signature job</a></li>
+      <li><a href="#hash">Part 3 — Hash first, then sign the digest</a></li>
+      <li><a href="#sign">Part 4 — Private key signs, with nonce k</a></li>
+      <li><a href="#verify">Part 5 — Public key verifies: hash first, then signature</a></li>
+      <li><a href="#change">Part 6 — Why two ECDSA signatures of one message can look different</a></li>
+      <li><a href="#demo">Part 7 — What the Week 7 ECDSA programs do</a></li>
+      <li><a href="#api">Part 8 — APIs used by the ECDSA programs</a></li>
+      <li><a href="#compare">Part 9 — RSA signatures and ECDSA side by side</a></li>
+      <li><a href="#open">Part 10 — What ECDSA still leaves open</a></li>
+      <li><a href="#revision">Part 11 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from the P-256 work you already did</h2>
+<p>
+P-256 is the elliptic curve you already used. Week 7 does not invent a new curve.
+It gives that curve a signature job.
+</p>
+
+<table>
+<tr><th>Question</th><th>Week 5 ECIES</th><th>Week 6 ECDH</th><th>Week 7 ECDSA</th></tr>
+<tr>
+<td>What is the goal?</td>
+<td>Hide a short message</td>
+<td>Make a shared secret</td>
+<td>Prove who signed a message, and that it was not changed</td>
+</tr>
+<tr>
+<td>Curve</td>
+<td>P-256</td>
+<td>P-256</td>
+<td>P-256</td>
+</tr>
+<tr>
+<td>Does the message stay readable?</td>
+<td>No, after encryption</td>
+<td>Key exchange does not hide a message by itself</td>
+<td>Yes. The signature is extra bytes beside the message.</td>
+</tr>
+<tr>
+<td>Who can check the result?</td>
+<td>The private-key holder can decrypt</td>
+<td>Both sides compute the same secret</td>
+<td>Anyone with the public key can verify</td>
+</tr>
+</table>
+
+<div class="note">
+  The main idea is the same as RSA signatures:
+  private key signs, public key verifies.
+  ECDSA is the P-256 way of doing that job.
+</div>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 2 — Same P-256 keys, signature job</h2>
+<pre>Private key d  = a secret number
+Public key  Q  = d * G     a curve point
+Generator   G  = the agreed P-256 starting point
+</pre>
+<p>
+You do not implement the curve math in the C file.
+wolfSSL does it. You do need to remember the key roles.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr><td>Curve</td><td>P-256, also called secp256r1 or prime256v1.</td></tr>
+<tr><td>Private key <code>d</code></td><td>32 bytes. Only the signer may have it. Sign needs this.</td></tr>
+<tr><td>Public key <code>Q</code></td><td>A point on the curve. Anyone may have it. Verify needs this.</td></tr>
+<tr><td>Signature</td><td>A pair of numbers, written <code>(r, s)</code>. wolfSSL stores that pair in DER form.</td></tr>
+</table>
+
+<table>
+<tr><th>File</th><th>Who may have it</th><th>Week 7 job</th></tr>
+<tr>
+<td><code>week7_ecc_public.pem</code></td>
+<td>Anyone. Verify needs this.</td>
+<td>Verify an ECDSA signature</td>
+</tr>
+<tr>
+<td><code>week7_ecc_private.pem</code></td>
+<td>Only the signer. Sign needs this.</td>
+<td>Create an ECDSA signature</td>
+</tr>
+</table>
+
+<div class="note">
+  These Week 7 files are separate from the Week 5 ECC encrypt keys.
+  Same curve, new key pair, different job.
+</div>
+</section>
+
+<section id="hash" class="card">
+<h2>Part 3 — Hash first, then sign the digest</h2>
+<p>
+ECDSA does not sign a long message directly.
+The Week 7 demo first hashes the message with SHA-256.
+</p>
+<pre>message  = "Week7 ECDSA private sign demo"
+digest   = SHA-256(message)          32 bytes
+</pre>
+<p>
+RSA PKCS#1 v1.5 then wraps that digest in DigestInfo.
+ECDSA signs the 32-byte SHA-256 digest itself.
+</p>
+<pre>RSA Week 7:     message -> SHA-256 -> DigestInfo -> sign
+ECDSA Week 7:   message -> SHA-256 -> sign the 32-byte digest
+</pre>
+
+<div class="note">
+  This is Week 1 coming back. If the message changes, SHA-256 changes.
+  Verify hashes the received message first. The old signature was made
+  over the old digest, so the later signature check fails.
+</div>
+</section>
+
+<section id="sign" class="card">
+<h2>Part 4 — Private key signs, with nonce k</h2>
+<pre>1. Hash the message with SHA-256.
+2. Pick a fresh secret nonce k.
+3. Compute the curve point R = k * G.
+4. r comes from the x-coordinate of R.
+5. s is computed from digest, private key d, nonce k, and r.
+6. Signature = (r, s), stored as DER bytes.
+</pre>
+<p>
+<code>wc_ecc_sign_hash()</code> does steps 2 to 6.
+The C file still hashes first, so the sign path stays visible.
+</p>
+<p>
+The message is not an input to the ECDSA private-key operation.
+Only the SHA-256 digest is. The signature is not a ciphertext of the message.
+</p>
+
+<div class="warn">
+  The nonce <code>k</code> must stay secret and must be fresh for each signature.
+  Reusing <code>k</code>, or leaking <code>k</code>, can expose the private key.
+  Use the library API. Do not invent your own nonce code.
+</div>
+</section>
+
+<section id="verify" class="card">
+<h2>Part 5 — Public key verifies: hash first, then signature</h2>
+<pre>1. Hash the received message with SHA-256.
+2. Read the signature and recover the pair (r, s).
+3. Use the public key Q, the digest from step 1, r, and s
+   to recompute a check value.
+4. Accept only if that check matches r.
+</pre>
+<p>
+<code>wc_ecc_verify_hash()</code> does steps 2 to 4.
+The Week 7 program hashes first, then asks wolfSSL to check this signature
+against that digest and the public key.
+</p>
+<p>
+Verify never asks: “is this signature the same as the last signature I saw?”
+Verify asks: “does this signature match this message hash and this public key?”
+</p>
+
+<h3>What a failed verify means</h3>
+<ul>
+<li>The message was changed, so the digest no longer matches.</li>
+<li>The signature was changed, so (r, s) or the ECDSA check fails.</li>
+<li>A different public key was used.</li>
+</ul>
+<p>
+After a successful verify, <code>04_ECDSA_sign.c</code> changes one message byte
+and one signature byte, and expects both checks to reject.
+</p>
+</section>
+
+<section id="change" class="card">
+<h2>Part 6 — Why two ECDSA signatures of one message can look different</h2>
+<p>
+RSA PKCS#1 v1.5 is deterministic: the same message and key give the same signature.
+ECDSA uses a fresh nonce <code>k</code>, so the same message can produce different
+signature bytes. The receiver can still verify both.
+</p>
+<pre>Same message M
+digest D = SHA-256(M)          stays the same
+
+Sign once:   nonce k1  ->  signature (r1, s1)
+Sign again:  nonce k2  ->  signature (r2, s2)
+</pre>
+<p>
+The receiver hashes M first and gets the same D. Then the receiver checks
+the signature that actually arrived:
+</p>
+<pre>received M + received (r2, s2) + public key Q
+  1. D = SHA-256(M)
+  2. recover r2 and s2 from this signature
+  3. recompute the ECDSA check from D, Q, r2, and s2
+  4. accept if that check matches r2
+</pre>
+<p>
+Signature 1 is not needed. Signature 2 can still pass, because verify tests
+this signature against this hash. A changed message changes D, so the check fails.
+</p>
+
+<div class="note">
+  RSA-PSS had the same beginner surprise: signature bytes can change, and
+  verify can still succeed. ECDSA has the same rule. Hash first. Then check
+  the signature that arrived.
+</div>
+</section>
+
+<section id="demo" class="card">
+<h2>Part 7 — What the Week 7 ECDSA programs do</h2>
+
+<h3><code>03_ECC_keygen.c</code></h3>
+<pre>wc_InitRng()
+wc_ecc_init()
+wc_ecc_make_key_ex()     P-256
+save week7_ecc_public.pem
+save week7_ecc_private.pem
+</pre>
+
+<h3><code>04_ECDSA_sign.c</code></h3>
+<pre>load private key
+SHA-256(message)
+wc_ecc_sign_hash()
+load public key
+SHA-256(received message)
+wc_ecc_verify_hash()
+change one message byte and verify again
+change one signature byte and verify again
+</pre>
+
+<p>
+Build and run:
+</p>
+<pre>cd src/Week7
+make
+./03_ECC_keygen
+./04_ECDSA_sign
+</pre>
+<p>
+The RSA demos stay available as <code>./01_RSA_keygen</code> and
+<code>./02_RSA_sign</code>.
+</p>
+</section>
+
+<section id="api" class="card">
+<h2>Part 8 — APIs used by the ECDSA programs</h2>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_ecc_make_key_ex()</code></td><td>Create the P-256 key pair.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_size()</code></td><td>Return the key size in bytes. P-256 returns 32.</td><td>32</td></tr>
+<tr><td><code>wc_Sha256Hash()</code></td><td>Hash the message to 32 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_sig_size()</code></td><td>Return the maximum DER signature size.</td><td>positive length, often 72 for P-256</td></tr>
+<tr><td><code>wc_ecc_sign_hash()</code></td><td>Sign the SHA-256 digest with the private key. wolfSSL writes a DER <code>(r, s)</code> signature.</td><td>0, and the actual signature length is written back</td></tr>
+<tr><td><code>wc_ecc_verify_hash()</code></td><td>Hash was computed first. This checks the signature with the public key.</td><td>0, and result 1 means accepted</td></tr>
+<tr><td><code>wc_ecc_set_rng()</code></td><td>Attach the RNG used for ECC timing resistance.</td><td>0</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_ecc_sign_hash()</code> returns 0 on success, not the signature length.
+  The length comes back through the <code>outlen</code> argument.
+  <code>wc_ecc_verify_hash()</code> can return 0 even when the signature is bad.
+  The result flag tells you accepted or rejected: 1 means accepted, 0 means rejected.
+  A damaged signature can also make the API return a negative value.
+  The Week 7 program treats that as “signature rejected.”
+</div>
+</section>
+
+<section id="compare" class="card">
+<h2>Part 9 — RSA signatures and ECDSA side by side</h2>
+<table>
+<tr><th>Point</th><th>Week 7 RSA</th><th>Week 7 ECDSA</th></tr>
+<tr>
+<td>Keys</td>
+<td>RSA-2048, <code>(n, e)</code> and <code>d</code></td>
+<td>P-256, public point <code>Q</code> and private number <code>d</code></td>
+</tr>
+<tr>
+<td>Hash first</td>
+<td>SHA-256</td>
+<td>SHA-256</td>
+</tr>
+<tr>
+<td>What is signed</td>
+<td>DigestInfo</td>
+<td>The 32-byte digest</td>
+</tr>
+<tr>
+<td>Private key job</td>
+<td>Sign</td>
+<td>Sign</td>
+</tr>
+<tr>
+<td>Public key job</td>
+<td>Verify</td>
+<td>Verify</td>
+</tr>
+<tr>
+<td>Signature shape</td>
+<td>256-byte RSA block</td>
+<td>Pair <code>(r, s)</code> in DER, often around 70 to 72 bytes</td>
+</tr>
+<tr>
+<td>Same message twice</td>
+<td>PKCS#1 v1.5 gives the same signature</td>
+<td>Fresh nonce <code>k</code>, so the signature bytes can change</td>
+</tr>
+<tr>
+<td>Message readable?</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+</table>
+</section>
+
+<section id="open" class="card">
+<h2>Part 10 — What ECDSA still leaves open</h2>
+<p>
+A valid ECDSA signature proves that the matching P-256 private key signed these bytes.
+It does not, by itself, prove whose public key this is.
+</p>
+<pre>Verify answers:
+  Does this signature match this message and this P-256 public key?
+
+Verify does not answer:
+  Does this public key belong to Bob, or to example.com?
+</pre>
+<p>
+That leftover question is PKI, on
+<a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+Week 7 still has the Ed25519 review after this ECDSA demo.
+</p>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 11 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>Which ECDSA key signs?</td>
+<td>The P-256 private key.</td>
+</tr>
+<tr>
+<td>Which ECDSA key verifies?</td>
+<td>The P-256 public key.</td>
+</tr>
+<tr>
+<td>Does an ECDSA signature hide the message?</td>
+<td>No. Hiding was the Week 5 ECIES job.</td>
+</tr>
+<tr>
+<td>Why hash first?</td>
+<td>ECDSA signs the short SHA-256 digest of the message.</td>
+</tr>
+<tr>
+<td>What does the signature contain?</td>
+<td>A pair <code>(r, s)</code>, stored as DER in this demo.</td>
+</tr>
+<tr>
+<td>Why can two signatures of one message look different?</td>
+<td>Each sign uses a fresh nonce <code>k</code>. Verify still hashes first, then checks the signature that arrived.</td>
+</tr>
+<tr>
+<td>What happens if the message or signature changes?</td>
+<td>Verify rejects it.</td>
+</tr>
+<tr>
+<td>Does a valid signature prove whose key this is?</td>
+<td>No. That binding needs a trusted public key or a certificate.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  generate P-256 → private key stays secret → hash the message →
+  private sign with fresh k → hash the received message first →
+  public verify this signature → reject any change →
+  still ask whose public key this is.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 7 ECDSA Notes • Beginner explanation of P-256 sign and verify
+</footer>
+
+</body>
+</html>
