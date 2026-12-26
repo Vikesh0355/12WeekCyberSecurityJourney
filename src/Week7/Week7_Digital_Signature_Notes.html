@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Signatures - Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Digital signatures explained slowly</h1>
+  <p>A beginner page to read before Week 7: sign, verify, authenticity, and why a public key still needs identity</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Pre-Week 7</div>
+  <div class="tag">Signature</div>
+  <div class="tag">Verify</div>
+  <div class="tag">RSA</div>
+  <div class="tag">ECDSA</div>
+  <div class="tag">Ed25519</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Weeks 1 to 6 already built the pieces. A signature is the next job:
+    prove who signed a message, and prove the message was not changed.
+    After this page, read
+    <a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+    PKI answers the leftover question: which public key belongs to which person or website.
+    Week 5 already previewed Ed25519 in
+    <a href="../Week5/Week5_Ed25519_Notes.html">Week5_Ed25519_Notes.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from what you already know</a></li>
+      <li><a href="#why">Part 2 — Why a signature is needed</a></li>
+      <li><a href="#what">Part 3 — What a digital signature is</a></li>
+      <li><a href="#hash">Part 4 — Hash first, then sign</a></li>
+      <li><a href="#flow">Part 5 — Sign and verify, step by step</a></li>
+      <li><a href="#proves">Part 6 — What a signature proves</a></li>
+      <li><a href="#compare">Part 7 — Hash, MAC, encryption, and signature</a></li>
+      <li><a href="#rsa">Part 8 — RSA signatures</a></li>
+      <li><a href="#ecdsa">Part 9 — ECDSA on P-256</a></li>
+      <li><a href="#ed25519">Part 10 — Ed25519, the Week 5 preview</a></li>
+      <li><a href="#leftover">Part 11 — The leftover problem: whose public key?</a></li>
+      <li><a href="#week7">Part 12 — What Week 7 will practise</a></li>
+      <li><a href="#revision">Part 13 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from what you already know</h2>
+<p>
+A digital signature uses ideas from earlier weeks. Keep this map in mind
+while you read.
+</p>
+
+<table>
+<tr><th>Earlier week</th><th>What it gave you</th><th>What it left open</th></tr>
+<tr>
+<td>Week 1 — Hash</td>
+<td>A short fingerprint of a message. A changed message gives a different hash.</td>
+<td>Anyone can recompute the hash after changing the message.</td>
+</tr>
+<tr>
+<td>Week 2 — Encryption</td>
+<td>A message can be hidden.</td>
+<td>Hidden data can still be modified. Encryption alone does not prove who sent it.</td>
+</tr>
+<tr>
+<td>Week 3 — MAC</td>
+<td>HMAC, GMAC, and CMAC prove the message was not changed, using a shared secret key.</td>
+<td>Both sides know the same key, so either side could have made the tag.</td>
+</tr>
+<tr>
+<td>Week 4 — AEAD</td>
+<td>AES-GCM and ChaCha20-Poly1305 hide the message and authenticate it together.</td>
+<td>AEAD still uses a shared key. It does not give a public proof that one named person signed.</td>
+</tr>
+<tr>
+<td>Week 5 — Public keys</td>
+<td>RSA, ECC, and Ed25519 key pairs. The public key can be shared. The private key stays secret.</td>
+<td>Week 5 used RSA and ECC mainly to encrypt. Ed25519 already signed, as a preview.</td>
+</tr>
+<tr>
+<td>Week 6 — Key exchange</td>
+<td>DH, ECDH, and X25519 let two sides compute the same secret.</td>
+<td>Key exchange does not prove who sent the public value. A middle person can swap keys.</td>
+</tr>
+</table>
+
+<div class="note">
+  The main idea of this page: the private key signs, the public key verifies.
+  Anyone with the public key can check the signature.
+  Only the private-key holder can create a valid signature.
+</div>
+</section>
+
+<section id="why" class="card">
+<h2>Part 2 — Why a signature is needed</h2>
+<p>
+Suppose Alice receives a message that says it came from Bob:
+</p>
+<pre>Pay 50 to Alice.
+From: Bob
+</pre>
+<p>
+Alice needs three answers:
+</p>
+<ol>
+<li>Was this message changed after Bob wrote it?</li>
+<li>Did Bob really send it?</li>
+<li>Can Alice later show that Bob signed it, even if Bob denies it?</li>
+</ol>
+<p>
+A hash answers none of those questions by itself.
+Encryption hides the text, but Alice still needs to know who held the key.
+A MAC is closer: it uses a secret key. If Alice and Bob already share one
+secret, HMAC can prove the message came from someone who knows that secret.
+</p>
+
+<h3>Why a MAC is not enough for this job</h3>
+<p>
+A MAC has a shared secret. Alice knows the same MAC key as Bob.
+That means Alice can also create a valid tag. A third person who later
+sees the tag cannot tell whether Bob or Alice made it.
+A MAC is the right tool when two parties already share a key and only need
+to check each other.
+</p>
+<p>
+A signature uses two different keys. Bob signs with a private key that only
+he holds. Alice verifies with Bob’s public key. Alice cannot create Bob’s
+signature. That is the extra power of a digital signature.
+</p>
+
+<table>
+<tr><th>Need</th><th>Hash</th><th>MAC</th><th>Signature</th></tr>
+<tr>
+<td>Detect change</td>
+<td>Only if the original hash is already trusted</td>
+<td>Yes, if the MAC key is secret</td>
+<td>Yes, if the public key is trusted</td>
+</tr>
+<tr>
+<td>Prove who created it</td>
+<td>No</td>
+<td>Someone who knows the shared key</td>
+<td>The holder of one private key</td>
+</tr>
+<tr>
+<td>Verifier can also create a valid value?</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Needs a key both sides already share?</td>
+<td>No</td>
+<td>Yes</td>
+<td>No. The verifier only needs the public key.</td>
+</tr>
+</table>
+
+<div class="warn">
+  Week 6 left the same gap in another form. Alice can compute a shared
+  secret with whoever sent a DH, ECDH, or X25519 public value.
+  She still needs proof that the public value came from Bob.
+  A signature on that public value, later bound to an identity by a
+  certificate, is how TLS closes that gap.
+</div>
+</section>
+
+<section id="what" class="card">
+<h2>Part 3 — What a digital signature is</h2>
+<p>
+A digital signature is a short extra value attached to a message.
+It is created with a private key. It is checked with the matching public key.
+</p>
+<pre>Message     : readable or hidden, depending on the protocol
+Signature   : extra bytes made with the private key
+Public key  : used later to check those bytes
+Private key : used to create those bytes. Keep it secret.
+</pre>
+
+<h3>The two operations</h3>
+<table>
+<tr><th>Operation</th><th>Who can do it</th><th>What it uses</th><th>Result</th></tr>
+<tr>
+<td>Sign</td>
+<td>Only the private-key holder</td>
+<td>Message + private key</td>
+<td>A signature</td>
+</tr>
+<tr>
+<td>Verify</td>
+<td>Anyone who has the public key</td>
+<td>Message + signature + public key</td>
+<td>Pass or fail</td>
+</tr>
+</table>
+
+<p>
+The message does not have to be hidden. A signed software update, a signed
+email, or a TLS handshake message can stay readable. The signature proves
+origin and that the signed bytes were not changed.
+</p>
+
+<h3>What travels</h3>
+<pre>Bob sends:
+  the message
+  the signature
+  often also his public key, or a certificate that contains it
+
+Alice already needs a trusted copy of Bob's public key, or a trusted way
+to learn that public key. Part 11 explains why that last point matters.
+</pre>
+
+<div class="note">
+  Signing is not the reverse of Week 5 RSA encryption in day-to-day use.
+  RSA can do both jobs, but the paddings, APIs, and security rules are
+  different. Week 5 RSA encrypted a short message. Week 7 RSA signs a hash.
+</div>
+</section>
+
+<section id="hash" class="card">
+<h2>Part 4 — Hash first, then sign</h2>
+<p>
+Real signature algorithms do not usually sign a long file directly.
+They sign a hash of the file.
+</p>
+<pre>1. Hash the message:
+     digest = SHA-256(message)     or SHA-384, SHA-512, and so on
+
+2. Sign the digest with the private key:
+     signature = Sign(private_key, digest)
+
+3. Send the message and the signature.
+   The digest can be recomputed by the verifier. It does not have to travel.
+</pre>
+
+<h3>Why the hash comes first</h3>
+<ul>
+<li>The signature algorithm works on a short fixed-size value.</li>
+<li>A large file still produces one short signature.</li>
+<li>If the message changes, the hash changes, so verification fails.</li>
+</ul>
+
+<h3>The verifier does the same hash</h3>
+<pre>Alice receives message + signature
+Alice computes digest = SHA-256(received message)
+Alice checks Verify(public_key, digest, signature)
+</pre>
+<p>
+If someone changes one byte of the message, Alice’s digest no longer matches
+the digest that was signed. Verify fails.
+</p>
+
+<div class="note">
+  This is Week 1 coming back. SHA-256 gives integrity of the bytes.
+  The signature then binds that digest to one private key.
+  A hash alone cannot do that binding.
+</div>
+
+<div class="warn">
+  The signer and the verifier must use the same hash and the same signature
+  algorithm. A SHA-256 RSA signature is not checked as a SHA-512 ECDSA
+  signature. Protocols name the pair, for example
+  <code>sha256WithRSAEncryption</code> or <code>ecdsa-with-SHA256</code>.
+</div>
+</section>
+
+<section id="flow" class="card">
+<h2>Part 5 — Sign and verify, step by step</h2>
+
+<h3>Bob signs</h3>
+<pre>Bob has:
+  private key   secret
+  public key    can be shared
+  message       "Ship 10 boxes on Monday"
+
+Bob:
+  digest    = SHA-256("Ship 10 boxes on Monday")
+  signature = Sign(Bob_private, digest)
+
+Bob sends:
+  message + signature
+</pre>
+
+<h3>Alice verifies</h3>
+<pre>Alice has:
+  Bob_public     trusted copy
+  received message
+  received signature
+
+Alice:
+  digest = SHA-256(received message)
+  result = Verify(Bob_public, digest, received signature)
+
+If result is pass:
+  the message matches what was signed
+  the signature was made with Bob's private key
+
+If result is fail:
+  reject the message
+</pre>
+
+<h3>What a failed verify means</h3>
+<p>
+Verify fails if any of these happened:
+</p>
+<ul>
+<li>The message was changed.</li>
+<li>The signature was changed.</li>
+<li>A different public key was used.</li>
+<li>The signature was made by a different private key.</li>
+</ul>
+<p>
+Week 5 already showed this with Ed25519. After a successful verify,
+<code>06_Ed25519_sign.c</code> changes one signature byte and expects
+<code>SIG_VERIFY_E</code>.
+</p>
+
+<table>
+<tr><th>Item</th><th>Can it be public?</th></tr>
+<tr><td>Message</td><td>Yes, unless a separate encryption step hides it.</td></tr>
+<tr><td>Signature</td><td>Yes. It is not a secret. It is a proof.</td></tr>
+<tr><td>Public key</td><td>Yes. Verify needs it.</td></tr>
+<tr><td>Private key</td><td>No. Anyone with the private key can sign as that identity.</td></tr>
+</table>
+</section>
+
+<section id="proves" class="card">
+<h2>Part 6 — What a signature proves</h2>
+<p>
+When verify passes, and the public key really belongs to Bob, a signature
+gives three properties.
+</p>
+
+<table>
+<tr><th>Property</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Integrity</td>
+<td>The signed message was not changed after signing.</td>
+</tr>
+<tr>
+<td>Authenticity</td>
+<td>The signature was made by the holder of Bob’s private key.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td>Bob cannot easily deny the signature later, because Alice could not have made it with only Bob’s public key.</td>
+</tr>
+</table>
+
+<h3>Non-repudiation, slowly</h3>
+<p>
+With HMAC, Bob can say: “Alice also knows the MAC key, so she could have
+made that tag.” With a signature, Alice only has Bob’s public key.
+She can check Bob’s signature. She cannot create it.
+That is why signatures are used for contracts, software releases, and
+certificates.
+</p>
+<p>
+Non-repudiation still depends on the private key staying under Bob’s control.
+If Bob’s private key is stolen, someone else can sign as Bob.
+Protecting private keys is part of the whole system, not only the math.
+</p>
+
+<div class="warn">
+  A valid signature proves control of a private key.
+  It does not, by itself, prove that the key belongs to the name “Bob”
+  or to <code>example.com</code>.
+  That binding is the job of PKI, on the next page.
+</div>
+</section>
+
+<section id="compare" class="card">
+<h2>Part 7 — Hash, MAC, encryption, and signature</h2>
+<p>
+These tools answer different questions. Mixing them up is the most common
+beginner mistake.
+</p>
+
+<table>
+<tr><th>Tool</th><th>Main question</th><th>Keys</th><th>Hides the message?</th></tr>
+<tr>
+<td>Hash</td>
+<td>Did these bytes stay the same, if I already trust the old hash?</td>
+<td>None</td>
+<td>No</td>
+</tr>
+<tr>
+<td>MAC</td>
+<td>Did someone with our shared key create this tag?</td>
+<td>One shared secret</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Encryption</td>
+<td>Can an outsider read this?</td>
+<td>Symmetric key, or a public/private pair</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Signature</td>
+<td>Did the private-key holder sign these exact bytes?</td>
+<td>Private key to sign, public key to verify</td>
+<td>No</td>
+</tr>
+</table>
+
+<h3>Encryption and signatures use the keys in opposite jobs</h3>
+<table>
+<tr><th>Job</th><th>Public key</th><th>Private key</th></tr>
+<tr>
+<td>Week 5 RSA encrypt / decrypt</td>
+<td>Encrypt</td>
+<td>Decrypt</td>
+</tr>
+<tr>
+<td>Week 5 ECIES</td>
+<td>Receiver public key is used to encrypt toward that receiver</td>
+<td>Receiver private key decrypts</td>
+</tr>
+<tr>
+<td>Signature</td>
+<td>Verify</td>
+<td>Sign</td>
+</tr>
+</table>
+
+<pre>Encryption toward Bob:
+  anyone with Bob_public can encrypt
+  only Bob_private can decrypt
+
+Signature by Bob:
+  only Bob_private can sign
+  anyone with Bob_public can verify
+</pre>
+
+<div class="note">
+  A protocol often uses both. TLS encrypts the session with keys from
+  key exchange. It uses signatures and certificates so the client knows
+  which server it is talking to. Hiding data and proving identity are
+  different jobs.
+</div>
+</section>
+
+<section id="rsa" class="card">
+<h2>Part 8 — RSA signatures</h2>
+<p>
+Week 5 already built an RSA-2048 key pair:
+</p>
+<pre>Public key  = (n, e)
+Private key = (n, d) plus the secret primes
+</pre>
+<p>
+RSA encryption used the public exponent <code>e</code>.
+RSA signing uses the private exponent <code>d</code>.
+Verification uses the public exponent <code>e</code> again.
+</p>
+
+<h3>Beginner picture</h3>
+<pre>Sign:
+  digest    = SHA-256(message)
+  padded    = encode digest with a signature padding scheme
+  signature = padded^d mod n
+
+Verify:
+  recovered = signature^e mod n
+  check that recovered matches the expected padded digest
+</pre>
+<p>
+You do not need to implement that modular arithmetic in Week 7.
+wolfSSL or OpenSSL will do it. You do need to remember the key roles:
+private signs, public verifies.
+</p>
+
+<h3>Padding matters</h3>
+<p>
+Raw RSA on a short hash is not used as-is. A padding scheme encodes the
+hash before the RSA private-key operation. Two common names:
+</p>
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr>
+<td>RSASSA-PKCS1-v1_5</td>
+<td>Older, still widely seen in certificates and protocols. The hash is wrapped in a fixed PKCS#1 v1.5 block.</td>
+</tr>
+<tr>
+<td>RSASSA-PSS</td>
+<td>Newer probabilistic scheme. Preferred for new RSA signature designs.</td>
+</tr>
+</table>
+
+<div class="warn">
+  RSA encrypt padding and RSA signature padding are different.
+  Week 5 used encryption padding such as OAEP or PKCS#1 v1.5 encryption.
+  Week 7 signatures use signature padding such as PKCS#1 v1.5 signatures
+  or PSS. Using the wrong padding is a real bug.
+</div>
+
+<h3>What Week 5 and Week 7 each do with RSA</h3>
+<table>
+<tr><th>Item</th><th>Week 5 RSA</th><th>Week 7 RSA</th></tr>
+<tr><td>Goal</td><td>Hide a short message</td><td>Prove who signed a message</td></tr>
+<tr><td>Public key job</td><td>Encrypt</td><td>Verify</td></tr>
+<tr><td>Private key job</td><td>Decrypt</td><td>Sign</td></tr>
+<tr><td>Output</td><td>Ciphertext, about 256 bytes for RSA-2048</td><td>Signature, about 256 bytes for RSA-2048</td></tr>
+<tr><td>Does the message stay readable?</td><td>No, after encryption</td><td>Yes, unless something else encrypts it</td></tr>
+</table>
+
+<div class="note">
+  An RSA-2048 signature is large compared with Ed25519.
+  RSA-2048 signatures are 256 bytes. Ed25519 signatures are 64 bytes.
+  Both can be secure when used correctly. Size is one practical difference.
+</div>
+</section>
+
+<section id="ecdsa" class="card">
+<h2>Part 9 — ECDSA on P-256</h2>
+<p>
+Week 5 generated ECC P-256 keys and used them for ECIES encryption.
+Week 6 used P-256 for ECDH key exchange.
+ECDSA is the P-256 signature algorithm. Same curve family, different job.
+</p>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr><td>Curve</td><td>P-256, also called secp256r1 or prime256v1.</td></tr>
+<tr><td>Private key <code>d</code></td><td>A secret number. Signs.</td></tr>
+<tr><td>Public key <code>Q = d * G</code></td><td>A curve point. Verifies.</td></tr>
+<tr><td>Signature</td><td>A pair of numbers, usually written <code>(r, s)</code>.</td></tr>
+</table>
+
+<h3>Beginner picture</h3>
+<pre>Sign:
+  digest = SHA-256(message)
+  pick a fresh secret nonce k
+  compute point R = k * G
+  r comes from the x-coordinate of R
+  s is computed from digest, d, k, and r
+  signature = (r, s)
+
+Verify:
+  recompute a check value from digest, Q, r, and s
+  pass only if that check matches r
+</pre>
+<p>
+The exact formulas belong to the Week 7 algorithm notes.
+The important beginner facts are:
+</p>
+<ul>
+<li>ECDSA signs with the P-256 private key.</li>
+<li>ECDSA verifies with the P-256 public key.</li>
+<li>The signature is two numbers, not a ciphertext.</li>
+<li>Signing needs a fresh nonce <code>k</code> for each signature, unless the library uses a safe deterministic method.</li>
+</ul>
+
+<div class="warn">
+  The ECDSA nonce <code>k</code> must stay secret and must not be reused.
+  Reusing <code>k</code>, or leaking <code>k</code>, can expose the private
+  key. Use the library API. Do not invent your own nonce code.
+</div>
+
+<h3>ECC jobs you have already seen</h3>
+<table>
+<tr><th>Job</th><th>Week</th><th>P-256 role</th></tr>
+<tr><td>Key generation</td><td>Week 5</td><td>Make <code>d</code> and <code>Q</code></td></tr>
+<tr><td>ECIES encrypt / decrypt</td><td>Week 5</td><td>Hide a short message</td></tr>
+<tr><td>ECDH key agreement</td><td>Week 6</td><td>Compute a shared secret</td></tr>
+<tr><td>ECDSA sign / verify</td><td>Week 7</td><td>Prove who signed a message</td></tr>
+</table>
+</section>
+
+<section id="ed25519" class="card">
+<h2>Part 10 — Ed25519, the Week 5 preview</h2>
+<p>
+Ed25519 is an EdDSA signature algorithm. Week 5 already generated keys,
+signed a message, verified it, and rejected a tampered signature.
+Week 7 reviews that work next to RSA and ECDSA.
+</p>
+
+<pre>Private key : 32-byte seed
+Public key  : 32-byte point A
+Signature   : 64 bytes
+
+Only the private key can sign.
+Anyone with the public key can verify.
+</pre>
+
+<p>
+Week 6 used X25519 for key exchange. X25519 and Ed25519 are partners:
+</p>
+<table>
+<tr><th>Algorithm</th><th>Job</th></tr>
+<tr><td>X25519</td><td>Agree a shared secret</td></tr>
+<tr><td>Ed25519</td><td>Sign and verify</td></tr>
+</table>
+
+<div class="note">
+  Ed25519 signing is deterministic. The same private key and the same
+  message always produce the same signature. After the key pair exists,
+  signing does not need new random bytes. Key generation still needs
+  random bytes.
+  The longer Ed25519 explanation is in
+  <a href="../Week5/Week5_Ed25519_Notes.html">Week5_Ed25519_Notes.html</a>.
+</div>
+
+<h3>Three signature families for Week 7</h3>
+<table>
+<tr><th>Family</th><th>Public key used to verify</th><th>Typical signature size</th></tr>
+<tr><td>RSA-2048</td><td><code>(n, e)</code></td><td>256 bytes</td></tr>
+<tr><td>ECDSA P-256</td><td>Point <code>Q</code></td><td>About 64 bytes as raw <code>r||s</code>, often a bit more in DER form</td></tr>
+<tr><td>Ed25519</td><td>Point <code>A</code>, 32 bytes</td><td>64 bytes</td></tr>
+</table>
+</section>
+
+<section id="leftover" class="card">
+<h2>Part 11 — The leftover problem: whose public key?</h2>
+<p>
+Verify only answers this question:
+</p>
+<pre>Does this signature match this message and this public key?
+</pre>
+<p>
+Verify does not answer this question:
+</p>
+<pre>Does this public key belong to Bob, or to example.com?
+</pre>
+<p>
+Anyone can generate a key pair and claim “this is Bob’s public key.”
+If Alice accepts that claim without checking, a stranger can sign messages
+and Alice will verify them with the stranger’s public key.
+The math will pass. The identity will be wrong.
+</p>
+
+<pre>Attacker generates a key pair.
+Attacker tells Alice: "This public key is Bob's."
+Attacker signs a message with the attacker private key.
+Alice verifies with the attacker public key.
+Verify passes.
+Alice is talking to the attacker, not to Bob.
+</pre>
+
+<p>
+This is the same middle-person problem from Week 6, now written with
+signatures. A signature is only as trustworthy as the public key used
+to check it.
+</p>
+
+<h3>How real systems solve it</h3>
+<ul>
+<li>Out of band: Alice already has Bob’s public key from a trusted meeting, a printed fingerprint, or a previous secure channel.</li>
+<li>PKI: a certificate authority signs a certificate that binds a name to a public key. Alice trusts the CA, so she can trust that binding.</li>
+</ul>
+<p>
+The next page,
+<a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>,
+explains certificates, CAs, and certificate chains.
+Week 8 practises that with OpenSSL. TLS in Weeks 9 and 10 uses both
+signatures and PKI together.
+</p>
+</section>
+
+<section id="week7" class="card">
+<h2>Part 12 — What Week 7 will practise</h2>
+<p>
+This page is the theory base. Week 7 then writes and runs the signature
+programs.
+</p>
+
+<table>
+<tr><th>Week 7 hands-on</th><th>What you should see</th></tr>
+<tr><td>Sign a message</td><td>The private key produces a signature. The message can stay readable.</td></tr>
+<tr><td>Verify a signature</td><td>The matching public key accepts the original message and signature.</td></tr>
+<tr><td>Reject a changed message</td><td>One changed message byte makes verify fail.</td></tr>
+<tr><td>Reject a changed signature</td><td>One changed signature byte makes verify fail.</td></tr>
+<tr><td>Compare the three families</td><td>RSA, ECDSA, and Ed25519 all sign and verify. Their keys and signature sizes differ.</td></tr>
+</table>
+
+<pre>Study order for Week 7:
+  this signature page
+  PKI page
+  RSA sign / verify
+  ECDSA sign / verify
+  Ed25519 review from Week 5
+  explain encryption versus signatures in your own words
+</pre>
+
+<div class="note">
+  After Week 7 you should be able to say:
+  encryption hides a message;
+  a signature proves who signed it and that it was not changed;
+  a public key is useful for verify only after you know whose key it is.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 13 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What does a digital signature prove?</td>
+<td>The signed bytes were not changed, and the signature was made with a specific private key.</td>
+</tr>
+<tr>
+<td>Which key signs?</td>
+<td>The private key.</td>
+</tr>
+<tr>
+<td>Which key verifies?</td>
+<td>The public key.</td>
+</tr>
+<tr>
+<td>Why hash first?</td>
+<td>The signature algorithm signs a short digest of the message.</td>
+</tr>
+<tr>
+<td>Does a signature hide the message?</td>
+<td>No. Hiding is the job of encryption.</td>
+</tr>
+<tr>
+<td>Why is a signature stronger than HMAC for public proof?</td>
+<td>The verifier does not hold the signing key, so the verifier cannot create the same signature.</td>
+</tr>
+<tr>
+<td>What is non-repudiation?</td>
+<td>The signer cannot easily deny the signature, because only the private-key holder could create it.</td>
+</tr>
+<tr>
+<td>What did Week 5 RSA do?</td>
+<td>Public encrypt, private decrypt.</td>
+</tr>
+<tr>
+<td>What will Week 7 RSA do?</td>
+<td>Private sign, public verify.</td>
+</tr>
+<tr>
+<td>What is ECDSA?</td>
+<td>The P-256 signature algorithm. The signature is a pair <code>(r, s)</code>.</td>
+</tr>
+<tr>
+<td>How large is an Ed25519 signature?</td>
+<td>64 bytes.</td>
+</tr>
+<tr>
+<td>Does a valid signature prove the public key belongs to a website?</td>
+<td>No. That binding needs a trusted public key or a certificate.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  hash the message → private key signs the digest → send message and
+  signature → public key verifies → reject any change →
+  still ask whose public key this is → PKI binds the key to a name.
+</div>
+</section>
+
+</main>
+
+<footer>
+Digital Signature Notes • Beginner explanation before Week 7
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PKI and Certificates - Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PKI and certificates explained slowly</h1>
+  <p>A beginner page to read before Week 7: how a public key is bound to a name, and why browsers trust websites</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Pre-Week 7</div>
+  <div class="tag">PKI</div>
+  <div class="tag">X.509</div>
+  <div class="tag">Certificate</div>
+  <div class="tag">CA</div>
+  <div class="tag">Trust chain</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read
+    <a href="Week7_Digital_Signature_Notes.html">Week7_Digital_Signature_Notes.html</a>
+    first. A signature proves that a private key signed some bytes.
+    PKI answers the next question: which name belongs to that public key.
+    Week 8 is the hands-on certificate week. This page is the theory base
+    so Week 7 signatures already make sense in a real system.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from the signature leftover</a></li>
+      <li><a href="#what">Part 2 — What PKI is</a></li>
+      <li><a href="#cert">Part 3 — What a certificate is</a></li>
+      <li><a href="#fields">Part 4 — The fields inside an X.509 certificate</a></li>
+      <li><a href="#ca">Part 5 — Root CA, intermediate CA, and leaf certificate</a></li>
+      <li><a href="#chain">Part 6 — How a certificate chain is checked</a></li>
+      <li><a href="#browser">Part 7 — How a browser trusts a website</a></li>
+      <li><a href="#self">Part 8 — Self-signed certificates and private CAs</a></li>
+      <li><a href="#checks">Part 9 — Checks that must pass</a></li>
+      <li><a href="#files">Part 10 — PEM, DER, and common file names</a></li>
+      <li><a href="#revoke">Part 11 — Revocation: CRL and OCSP</a></li>
+      <li><a href="#tls">Part 12 — How this connects to Week 7, Week 8, and TLS</a></li>
+      <li><a href="#inspect">Part 13 — Safe inspect commands to try later</a></li>
+      <li><a href="#revision">Part 14 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from the signature leftover</h2>
+<p>
+The signature page ended with this fact:
+</p>
+<pre>Verify answers:
+  Does this signature match this message and this public key?
+
+Verify does not answer:
+  Does this public key belong to Bob, or to example.com?
+</pre>
+<p>
+Anyone can create a key pair. Anyone can send a public key.
+If Alice trusts the first public key she receives, a stranger can pretend
+to be Bob. The signature math will still pass, because Alice is checking
+the stranger’s key.
+</p>
+
+<pre>Alice needs Bob's public key.
+A stranger sends a public key and says "I am Bob."
+Alice verifies the stranger's signature with the stranger's key.
+The check passes.
+Alice is not talking to Bob.
+</pre>
+
+<p>
+PKI is the system that binds a public key to a name, then lets other people
+trust that binding.
+</p>
+
+<div class="note">
+  The main idea of this page: a certificate is a signed statement.
+  It says “this public key belongs to this name, for this time, for these uses.”
+  A trusted authority signs that statement. Your computer already trusts
+  some of those authorities.
+</div>
+</section>
+
+<section id="what" class="card">
+<h2>Part 2 — What PKI is</h2>
+<p>
+PKI means Public Key Infrastructure.
+It is the set of rules, roles, files, and checks that make public keys
+usable on a network.
+</p>
+
+<table>
+<tr><th>PKI piece</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Key pair</td>
+<td>A public key and a private key. Week 5 already made these.</td>
+</tr>
+<tr>
+<td>Identity / name</td>
+<td>A person, device, or website name, such as <code>www.example.com</code>.</td>
+</tr>
+<tr>
+<td>Certificate</td>
+<td>A signed file that binds a public key to a name.</td>
+</tr>
+<tr>
+<td>Certificate Authority (CA)</td>
+<td>An issuer that signs certificates after checking a request.</td>
+</tr>
+<tr>
+<td>Trust store</td>
+<td>The list of CA certificates your browser or OS already trusts.</td>
+</tr>
+<tr>
+<td>Certificate chain</td>
+<td>Leaf certificate, then intermediate CA, then root CA.</td>
+</tr>
+<tr>
+<td>Revocation</td>
+<td>A way to say “this certificate should no longer be trusted,” even before its end date.</td>
+</tr>
+</table>
+
+<h3>What PKI is for</h3>
+<ul>
+<li>Websites: prove that <code>www.example.com</code> holds the matching private key.</li>
+<li>Software updates: prove that a vendor signed a release.</li>
+<li>Email and documents: prove who signed a file.</li>
+<li>Company devices: let internal servers trust each other with a private CA.</li>
+</ul>
+
+<p>
+PKI does not replace signatures. PKI uses signatures.
+The CA signs the certificate. The website later signs handshake data with
+the private key that matches the certificate.
+</p>
+</section>
+
+<section id="cert" class="card">
+<h2>Part 3 — What a certificate is</h2>
+<p>
+A certificate is not a secret. It is a public document.
+It usually contains a public key, a name, dates, allowed uses, and a
+signature from the issuer.
+</p>
+
+<pre>Certificate contents, beginner view:
+
+  Subject:      who this certificate is for
+  Public key:   the key that belongs to that subject
+  Issuer:       who signed this certificate
+  Validity:     start date and end date
+  Extensions:   extra rules, such as allowed DNS names
+  Signature:    the issuer's signature over the certificate data
+</pre>
+
+<h3>A certificate is a signed statement</h3>
+<pre>Unsigned request, made by the website owner:
+  "I am www.example.com. Here is my public key."
+
+CA checks the request, then issues a certificate:
+  Subject    = www.example.com
+  Public key = the website public key
+  Issuer     = Example CA
+  Signature  = Sign(CA_private, certificate data)
+</pre>
+<p>
+Anyone can read the certificate. Anyone with the CA public key can verify
+the CA signature. Only the CA private key could have created that signature.
+Only the website private key matches the public key inside the certificate.
+</p>
+
+<div class="warn">
+  The certificate contains the public key.
+  The certificate does not contain the private key.
+  The private key stays on the server, in a key file, HSM, or other secret store.
+  If the private key leaks, the certificate can no longer be trusted,
+  even if the dates are still valid.
+</div>
+
+<h3>X.509</h3>
+<p>
+The common certificate format on the web is X.509.
+When people say “TLS certificate” or “SSL certificate,” they almost always
+mean an X.509 certificate.
+Week 8 inspects these files with OpenSSL.
+</p>
+</section>
+
+<section id="fields" class="card">
+<h2>Part 4 — The fields inside an X.509 certificate</h2>
+<p>
+You do not need every ASN.1 detail yet. You do need to recognise the
+fields that a verifier actually uses.
+</p>
+
+<table>
+<tr><th>Field</th><th>What to look for</th></tr>
+<tr>
+<td>Version</td>
+<td>Modern certificates are version 3, which allows extensions.</td>
+</tr>
+<tr>
+<td>Serial number</td>
+<td>A unique number chosen by the issuer. Used later in revocation lists.</td>
+</tr>
+<tr>
+<td>Signature algorithm</td>
+<td>How the issuer signed this certificate, for example SHA-256 with RSA, or ECDSA with SHA-256.</td>
+</tr>
+<tr>
+<td>Issuer</td>
+<td>The CA name. This should match the subject of the next certificate in the chain.</td>
+</tr>
+<tr>
+<td>Validity</td>
+<td><code>Not Before</code> and <code>Not After</code>. The current time must sit inside that window.</td>
+</tr>
+<tr>
+<td>Subject</td>
+<td>The name of the certificate owner. For a website, the important names are often in Subject Alternative Name, not only in the old Common Name.</td>
+</tr>
+<tr>
+<td>Subject Public Key Info</td>
+<td>The public key and its algorithm: RSA, P-256, Ed25519, and so on.</td>
+</tr>
+<tr>
+<td>Extensions</td>
+<td>Extra rules: CA or not, allowed key uses, DNS names, CRL or OCSP locations.</td>
+</tr>
+<tr>
+<td>Signature</td>
+<td>The issuer signature over the certificate.</td>
+</tr>
+</table>
+
+<h3>Extensions a beginner should recognise</h3>
+<table>
+<tr><th>Extension</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Basic Constraints</td>
+<td>Says whether this certificate may act as a CA. A website leaf certificate should have <code>CA:FALSE</code>.</td>
+</tr>
+<tr>
+<td>Key Usage</td>
+<td>Says what the key may do, such as digital signature or key encipherment.</td>
+</tr>
+<tr>
+<td>Extended Key Usage</td>
+<td>More specific uses, such as TLS server authentication.</td>
+</tr>
+<tr>
+<td>Subject Alternative Name (SAN)</td>
+<td>The DNS names the certificate is allowed to represent, such as <code>example.com</code> and <code>www.example.com</code>.</td>
+</tr>
+<tr>
+<td>Authority Information Access</td>
+<td>Often points to the issuer certificate and to an OCSP responder.</td>
+</tr>
+<tr>
+<td>CRL Distribution Points</td>
+<td>Where a certificate revocation list can be fetched.</td>
+</tr>
+</table>
+
+<div class="note">
+  For websites, SAN is the name check that matters.
+  A browser compares the name you typed with the DNS names in the certificate.
+  If you visit <code>www.example.com</code>, that name must appear in the certificate.
+</div>
+</section>
+
+<section id="ca" class="card">
+<h2>Part 5 — Root CA, intermediate CA, and leaf certificate</h2>
+<p>
+A public website certificate is usually not signed directly by a root CA.
+The usual chain has three levels.
+</p>
+
+<pre>Root CA certificate
+  self-signed
+  lives in the trust store
+  private key kept offline as much as possible
+
+        signs
+
+Intermediate CA certificate
+  signed by the root, or by another intermediate
+  used day to day to issue website certificates
+
+        signs
+
+Leaf certificate
+  the website certificate
+  contains the website public key
+  CA:FALSE
+</pre>
+
+<table>
+<tr><th>Level</th><th>Who it identifies</th><th>Who signs it</th><th>Where you usually find it</th></tr>
+<tr>
+<td>Root CA</td>
+<td>The trust anchor</td>
+<td>Itself. A root is self-signed.</td>
+<td>Browser or OS trust store. It is usually not sent by the website.</td>
+</tr>
+<tr>
+<td>Intermediate CA</td>
+<td>The CA that issued the website certificate</td>
+<td>The root, or a higher intermediate</td>
+<td>Sent by the server during the TLS handshake, or fetched by the client.</td>
+</tr>
+<tr>
+<td>Leaf</td>
+<td>The website or service</td>
+<td>The intermediate CA</td>
+<td>Sent by the server. This is the certificate people usually mean by “the website certificate.”</td>
+</tr>
+</table>
+
+<h3>Why intermediates exist</h3>
+<ul>
+<li>The root private key can stay offline and rarely used.</li>
+<li>If an intermediate is compromised, that intermediate can be revoked without throwing away the root.</li>
+<li>Different intermediates can follow different issuance policies.</li>
+</ul>
+
+<div class="note">
+  A root certificate is trusted because it is already in the trust store,
+  not because some higher CA signed it.
+  That is the starting point of trust.
+  Everything below the root is trusted only if each signature in the chain checks out.
+</div>
+</section>
+
+<section id="chain" class="card">
+<h2>Part 6 — How a certificate chain is checked</h2>
+<p>
+A chain check is a sequence of signature checks, plus name, date, and usage checks.
+</p>
+
+<pre>Server sends:
+  leaf certificate for www.example.com
+  intermediate CA certificate
+
+Client already has:
+  trusted root CA certificates
+
+Client checks:
+  1. Leaf is inside its validity dates.
+  2. Leaf SAN contains www.example.com.
+  3. Leaf signature verifies with the intermediate public key.
+  4. Intermediate is allowed to be a CA.
+  5. Intermediate is inside its validity dates.
+  6. Intermediate signature verifies with the root public key.
+  7. Root is in the local trust store.
+  8. None of the certificates is revoked, if revocation is checked.
+</pre>
+
+<h3>Each signature in the chain</h3>
+<table>
+<tr><th>Certificate being checked</th><th>Public key used to verify its signature</th></tr>
+<tr>
+<td>Leaf</td>
+<td>Intermediate CA public key</td>
+</tr>
+<tr>
+<td>Intermediate</td>
+<td>Root CA public key</td>
+</tr>
+<tr>
+<td>Root</td>
+<td>Its own public key, because a root is self-signed. Trust comes from the trust store.</td>
+</tr>
+</table>
+
+<p>
+If any signature fails, the chain fails.
+If the leaf is valid but the issuer is unknown, the chain fails.
+If the chain is valid but the DNS name does not match, the website check fails.
+</p>
+
+<div class="warn">
+  A valid chain proves that a trusted CA issued this public key for this name.
+  The client still needs proof that the server holds the matching private key.
+  In TLS, the server signs handshake data. That later signature is checked
+  with the public key from the leaf certificate.
+</div>
+</section>
+
+<section id="browser" class="card">
+<h2>Part 7 — How a browser trusts a website</h2>
+<p>
+When you open <code>https://www.example.com</code>, the browser does more
+than download a page. A simplified picture:
+</p>
+
+<pre>1. You type https://www.example.com
+2. The browser starts TLS with that server.
+3. The server sends its leaf certificate and usually the intermediate.
+4. The browser builds a chain up to a trusted root.
+5. The browser checks dates, names, CA flags, key usage, and signatures.
+6. The browser checks that the server can use the matching private key.
+7. If those checks pass, the browser accepts the server identity.
+8. Key exchange then creates session keys. Week 6 was that step.
+9. Application data is then encrypted and authenticated.
+</pre>
+
+<h3>What the padlock is really saying</h3>
+<p>
+A successful HTTPS connection means:
+</p>
+<ul>
+<li>The certificate chain reached a trusted root.</li>
+<li>The certificate is currently valid.</li>
+<li>The name in the certificate matches the site you asked for.</li>
+<li>The server proved possession of the private key.</li>
+<li>The session is encrypted.</li>
+</ul>
+<p>
+It does not mean the website content is honest, or that the company is
+trustworthy in a business sense. It means the browser authenticated the
+named server and protected the connection.
+</p>
+
+<div class="note">
+  This is why certificates exist.
+  Without them, the browser could encrypt a session with whoever answered
+  the TCP connection. Encryption without identity still lets a middle
+  person sit in the path.
+</div>
+</section>
+
+<section id="self" class="card">
+<h2>Part 8 — Self-signed certificates and private CAs</h2>
+
+<h3>Self-signed certificate</h3>
+<p>
+A self-signed certificate is signed with the same key pair that it contains.
+The issuer and the subject are the same.
+</p>
+<pre>Subject:    my-lab-server
+Issuer:     my-lab-server
+Signature:  made with my-lab-server's own private key
+</pre>
+<p>
+A self-signed certificate can still be useful in a lab, if you copy it to
+the client and choose to trust it. A public browser will not trust it
+automatically, because it is not chained to a public root.
+</p>
+
+<h3>Private CA</h3>
+<p>
+A company can run its own CA. Devices that install that CA certificate
+will trust certificates issued by it. Public browsers will not, unless
+that CA is in their public trust store.
+</p>
+
+<table>
+<tr><th>Kind</th><th>Who trusts it by default</th><th>Typical use</th></tr>
+<tr>
+<td>Public CA leaf certificate</td>
+<td>Browsers and operating systems</td>
+<td>Public websites</td>
+</tr>
+<tr>
+<td>Private CA leaf certificate</td>
+<td>Only machines that installed the private root</td>
+<td>Company internal services, labs</td>
+</tr>
+<tr>
+<td>Self-signed certificate</td>
+<td>Only machines that were told to trust that exact certificate</td>
+<td>Local tests, temporary setups</td>
+</tr>
+</table>
+
+<div class="warn">
+  Clicking through a browser warning means you are choosing to trust a
+  certificate that failed the normal checks.
+  In a lab that can be intentional. On the public internet it is unsafe,
+  because the name and key binding was not proven.
+</div>
+</section>
+
+<section id="checks" class="card">
+<h2>Part 9 — Checks that must pass</h2>
+<p>
+A careful verifier does not stop at “the file looks like a certificate.”
+These checks belong together.
+</p>
+
+<table>
+<tr><th>Check</th><th>Fail example</th></tr>
+<tr>
+<td>Parse the certificate</td>
+<td>The file is truncated or not X.509.</td>
+</tr>
+<tr>
+<td>Build a chain to a trusted root</td>
+<td>The issuer is unknown.</td>
+</tr>
+<tr>
+<td>Verify every signature in the chain</td>
+<td>A certificate byte was changed, so the issuer signature fails.</td>
+</tr>
+<tr>
+<td>Check validity dates</td>
+<td>The certificate expired yesterday.</td>
+</tr>
+<tr>
+<td>Check the name</td>
+<td>The certificate is for <code>other.example</code>, but the user asked for <code>www.example.com</code>.</td>
+</tr>
+<tr>
+<td>Check Basic Constraints</td>
+<td>A leaf certificate is presented as if it were a CA.</td>
+</tr>
+<tr>
+<td>Check key usage</td>
+<td>The key is not allowed to authenticate a TLS server.</td>
+</tr>
+<tr>
+<td>Check revocation, when required</td>
+<td>The CA has already revoked this serial number.</td>
+</tr>
+<tr>
+<td>Prove private-key possession</td>
+<td>The peer cannot sign the handshake challenge.</td>
+</tr>
+</table>
+
+<div class="note">
+  Week 7 focuses on the signature math.
+  Week 8 focuses on certificates and chains.
+  TLS uses both: first trust the public key, then use that public key
+  to verify the server signature.
+</div>
+</section>
+
+<section id="files" class="card">
+<h2>Part 10 — PEM, DER, and common file names</h2>
+<p>
+Week 5 already saved public and private keys as PEM files.
+Certificates use the same two encodings.
+</p>
+
+<table>
+<tr><th>Encoding</th><th>What it looks like</th><th>Beginner meaning</th></tr>
+<tr>
+<td>DER</td>
+<td>Binary bytes</td>
+<td>The compact binary form of the certificate or key.</td>
+</tr>
+<tr>
+<td>PEM</td>
+<td>Text with <code>BEGIN</code> and <code>END</code> lines</td>
+<td>Base64 text wrapped around DER. Easy to copy, email, or store in a text file.</td>
+</tr>
+</table>
+
+<pre>-----BEGIN CERTIFICATE-----
+...base64 data...
+-----END CERTIFICATE-----
+</pre>
+
+<table>
+<tr><th>Common name</th><th>Usual contents</th></tr>
+<tr>
+<td><code>.pem</code>, <code>.crt</code>, <code>.cer</code></td>
+<td>Often a PEM certificate. Some <code>.cer</code> files are DER.</td>
+</tr>
+<tr>
+<td><code>.key</code></td>
+<td>Often a private key. Keep it secret.</td>
+</tr>
+<tr>
+<td><code>.csr</code></td>
+<td>Certificate Signing Request. The owner’s public key and name, signed by the owner’s private key, sent to a CA.</td>
+</tr>
+<tr>
+<td><code>fullchain.pem</code></td>
+<td>Leaf certificate followed by intermediate certificates.</td>
+</tr>
+<tr>
+<td><code>privkey.pem</code></td>
+<td>The private key that matches the leaf certificate.</td>
+</tr>
+</table>
+
+<h3>CSR, slowly</h3>
+<pre>Website owner:
+  generate key pair
+  create CSR with the public key and the requested name
+  sign the CSR with the private key
+
+CA:
+  check the CSR signature
+  check the requester's right to the name
+  issue a certificate signed by the CA
+</pre>
+<p>
+The CSR proves that the requester holds the private key for the public key
+in the request. The CA certificate later binds that public key to the name.
+</p>
+</section>
+
+<section id="revoke" class="card">
+<h2>Part 11 — Revocation: CRL and OCSP</h2>
+<p>
+A certificate has an end date. Sometimes trust must end earlier:
+</p>
+<ul>
+<li>The private key was stolen.</li>
+<li>The certificate was issued by mistake.</li>
+<li>The website no longer controls that name.</li>
+</ul>
+<p>
+Revocation is the way a CA says “stop trusting this certificate now.”
+</p>
+
+<table>
+<tr><th>Method</th><th>Beginner meaning</th></tr>
+<tr>
+<td>CRL</td>
+<td>Certificate Revocation List. A signed list of revoked serial numbers, published by the CA.</td>
+</tr>
+<tr>
+<td>OCSP</td>
+<td>Online Certificate Status Protocol. A client asks a responder whether one serial number is still good.</td>
+</tr>
+<tr>
+<td>OCSP stapling</td>
+<td>The server fetches a recent OCSP response and sends it during the TLS handshake, so the client does not have to ask separately.</td>
+</tr>
+</table>
+
+<div class="warn">
+  An expired certificate and a revoked certificate are different.
+  Expired means the dates ran out.
+  Revoked means the CA cancelled trust before the end date.
+  A stolen private key is a revocation problem, even if the printed dates still look valid.
+</div>
+</section>
+
+<section id="tls" class="card">
+<h2>Part 12 — How this connects to Week 7, Week 8, and TLS</h2>
+
+<table>
+<tr><th>Week</th><th>Job</th><th>PKI or signature role</th></tr>
+<tr>
+<td>Week 5</td>
+<td>Public and private keys</td>
+<td>The key pair that a certificate later binds to a name.</td>
+</tr>
+<tr>
+<td>Week 6</td>
+<td>Key exchange</td>
+<td>Creates session secrets. Needs authentication so keys are not swapped.</td>
+</tr>
+<tr>
+<td>Week 7</td>
+<td>Digital signatures</td>
+<td>The math used to sign messages, handshake data, and certificates.</td>
+</tr>
+<tr>
+<td>Week 8</td>
+<td>Certificates and PKI</td>
+<td>Create, inspect, and verify certificates with OpenSSL.</td>
+</tr>
+<tr>
+<td>Weeks 9-10</td>
+<td>TLS 1.2 and TLS 1.3</td>
+<td>The handshake that sends certificates, verifies the chain, and checks a signature.</td>
+</tr>
+</table>
+
+<pre>TLS identity, beginner picture:
+
+  certificate chain  ->  this public key belongs to www.example.com
+  server signature   ->  this server holds the matching private key
+  key exchange       ->  both sides now share session secrets
+  AEAD               ->  later messages are hidden and authenticated
+</pre>
+
+<div class="note">
+  Read the two pre-Week 7 pages in this order:
+  signatures first, then PKI.
+  Week 7 can then practise sign and verify.
+  Week 8 can then practise the certificate files that carry those public keys.
+</div>
+</section>
+
+<section id="inspect" class="card">
+<h2>Part 13 — Safe inspect commands to try later</h2>
+<p>
+Week 8 will generate and verify certificates. These read-only commands
+only display a public certificate. They do not change a server.
+</p>
+
+<h3>Inspect a certificate file</h3>
+<pre>openssl x509 -in cert.pem -noout -text
+</pre>
+<p>
+Look for Subject, Issuer, Validity, Public Key, SAN, and the signature algorithm.
+</p>
+
+<h3>See the certificate a public website sends</h3>
+<pre>openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null
+</pre>
+<p>
+<code>s_client</code> prints the chain the server sent, then the verify result.
+To print only the leaf certificate dates and names:
+</p>
+<pre>openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null \
+  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+</pre>
+
+<div class="note">
+  These commands are for looking at public certificate data.
+  Week 8 will add generate and verify commands.
+  Keep private keys out of notes, chat, and git.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 14 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What problem does PKI solve?</td>
+<td>It binds a public key to a name, so a verifier knows whose key it is.</td>
+</tr>
+<tr>
+<td>What is a certificate?</td>
+<td>A signed public document that contains a name, a public key, dates, and usage rules.</td>
+</tr>
+<tr>
+<td>Does a certificate contain the private key?</td>
+<td>No. The private key stays with the owner.</td>
+</tr>
+<tr>
+<td>What is a CA?</td>
+<td>An issuer that signs certificates.</td>
+</tr>
+<tr>
+<td>What is a root CA?</td>
+<td>A trust anchor. Its certificate is self-signed and stored in the trust store.</td>
+</tr>
+<tr>
+<td>What is an intermediate CA?</td>
+<td>A CA signed by the root, used to issue leaf certificates.</td>
+</tr>
+<tr>
+<td>What is a leaf certificate?</td>
+<td>The end certificate, such as a website certificate. It should not be a CA.</td>
+</tr>
+<tr>
+<td>How is a chain checked?</td>
+<td>Verify each signature up to a trusted root, and also check dates, names, and CA flags.</td>
+</tr>
+<tr>
+<td>Why does a browser need the DNS name check?</td>
+<td>A valid certificate for a different name must not authenticate this website.</td>
+</tr>
+<tr>
+<td>What is SAN?</td>
+<td>Subject Alternative Name. The DNS names the certificate may represent.</td>
+</tr>
+<tr>
+<td>What is a CSR?</td>
+<td>A request that carries a public key and name to a CA.</td>
+</tr>
+<tr>
+<td>What is the difference between PEM and DER?</td>
+<td>DER is binary. PEM is the same data as Base64 text with BEGIN/END lines.</td>
+</tr>
+<tr>
+<td>What do CRL and OCSP do?</td>
+<td>They report certificates that were revoked before the end date.</td>
+</tr>
+<tr>
+<td>Why do certificates exist for HTTPS?</td>
+<td>So the browser can authenticate the named server before trusting the encrypted session.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  public key alone is not identity → certificate binds key to a name →
+  CA signs that binding → chain walks leaf to intermediate to trusted root →
+  browser checks names, dates, and signatures →
+  server proves it holds the private key →
+  TLS can then trust the session.
+</div>
+</section>
+
+</main>
+
+<footer>
+PKI Notes • Beginner explanation of certificates, CAs, and trust chains
+</footer>
+
+</body>
+</html>

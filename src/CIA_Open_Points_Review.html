@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weeks 1-6 CIA and Open Points Review</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+.status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: bold;
+}
+.mapped {
+  background: #dcfce7;
+  color: #166534;
+}
+.partial {
+  background: #fef3c7;
+  color: #92400e;
+}
+.preview {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.open {
+  background: #fee2e2;
+  color: #991b1b;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Weeks 1–6 review: CIA and open points</h1>
+  <p>A weekly review page for confidentiality, integrity, availability, non-repudiation, and what is still open</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Review</div>
+  <div class="tag">CIA</div>
+  <div class="tag">Non-repudiation</div>
+  <div class="tag">Weeks 1-6</div>
+  <div class="tag">Open points</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Open it at the start or end of each week.
+    First read the goal meanings. Then look at the map table.
+    After that, read the week you just finished, and the list of points still open.
+    This page follows the Week 1–6 <code>Notes.txt</code> files.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#goals">Part 1 — CIA, authentication, and non-repudiation</a></li>
+      <li><a href="#map">Part 2 — Week 1–6 map</a></li>
+      <li><a href="#week1">Part 3 — Week 1 Hash</a></li>
+      <li><a href="#week2">Part 4 — Week 2 Symmetric encryption</a></li>
+      <li><a href="#week3">Part 5 — Week 3 MAC</a></li>
+      <li><a href="#week4">Part 6 — Week 4 AEAD</a></li>
+      <li><a href="#week5">Part 7 — Week 5 Public keys</a></li>
+      <li><a href="#week6">Part 8 — Week 6 Key exchange</a></li>
+      <li><a href="#open">Part 9 — Still open after Week 6</a></li>
+      <li><a href="#later">Part 10 — What Weeks 7 and 8 will close</a></li>
+      <li><a href="#checklist">Part 11 — Weekly review checklist</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="goals" class="card">
+<h2>Part 1 — CIA, authentication, and non-repudiation</h2>
+<p>
+CIA is three security goals. Non-repudiation is a separate goal.
+Authentication is also tracked here, because the Week 1–6 notes use it often.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Beginner meaning</th><th>Typical tool in this programme</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td>An outsider cannot read the message.</td>
+<td>Week 2 encryption, Week 4 AEAD, Week 5 RSA/ECC encrypt</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td>The message was not changed.</td>
+<td>Week 1 hash, Week 3 MAC, Week 4 AEAD tag</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>The system stays usable when people need it.</td>
+<td>Operations work: uptime, backups, capacity. Weeks 1–6 crypto notes do not implement this.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td>The receiver can tell that the message came from a holder of the right key.</td>
+<td>Week 3 MAC, Week 4 AEAD, later signatures</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td>The sender cannot later deny creating the message, because only that sender could have made the proof.</td>
+<td>Digital signatures. Week 5 Ed25519 previewed this. Week 7 is the full signature week.</td>
+</tr>
+</table>
+
+<div class="warn">
+  Availability stays open in every week from 1 to 6.
+  Hashing, encryption, MACs, AEAD, public keys, and key exchange protect data and identity.
+  They do not keep a server running, stop flooding, or restore a crashed machine.
+</div>
+
+<table>
+<tr><th>Label on this page</th><th>Meaning</th></tr>
+<tr><td><span class="status mapped">Mapped</span></td><td>This week’s notes cover that goal.</td></tr>
+<tr><td><span class="status partial">Partial</span></td><td>The week helps, with an important limit.</td></tr>
+<tr><td><span class="status preview">Preview</span></td><td>The idea appeared early. The full week is later.</td></tr>
+<tr><td><span class="status open">Open</span></td><td>This week does not close that goal.</td></tr>
+</table>
+</section>
+
+<section id="map" class="card">
+<h2>Part 2 — Week 1–6 map</h2>
+<table>
+<tr>
+<th>Week</th>
+<th>Notes focus</th>
+<th>Confidentiality</th>
+<th>Integrity</th>
+<th>Availability</th>
+<th>Non-repudiation</th>
+</tr>
+<tr>
+<td>Week 1</td>
+<td>SHA-256 fingerprint</td>
+<td><span class="status open">Open</span></td>
+<td><span class="status partial">Partial</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+</tr>
+<tr>
+<td>Week 2</td>
+<td>AES, ChaCha20 hide data</td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+</tr>
+<tr>
+<td>Week 3</td>
+<td>HMAC, GMAC, CMAC</td>
+<td><span class="status open">Open</span></td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+</tr>
+<tr>
+<td>Week 4</td>
+<td>AES-GCM, AES-CCM, ChaCha20-Poly1305</td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+</tr>
+<tr>
+<td>Week 5</td>
+<td>RSA/ECC encrypt; Ed25519 preview</td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status preview">Preview</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status preview">Preview</span></td>
+</tr>
+<tr>
+<td>Week 6</td>
+<td>DH, ECDH, X25519</td>
+<td><span class="status partial">Partial</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status open">Open</span></td>
+</tr>
+</table>
+
+<div class="note">
+  Week 3 and Week 4 map integrity with a <strong>shared key</strong>.
+  That gives shared-key authentication.
+  Non-repudiation still needs a private key that only one signer holds.
+</div>
+</section>
+
+<section id="week1" class="card">
+<h2>Part 3 — Week 1 Hash</h2>
+<p>
+Notes: <a href="Week1/Notes.txt">Week1/Notes.txt</a>.
+Recap: <a href="Week1/Week1_HashFunction.html">Week1_HashFunction.html</a>.
+A hash takes any input and produces a fixed-length digest.
+A tiny input change produces a different digest.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status open">Open</span></td>
+<td>A hash does not hide data. The message can stay readable.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status partial">Partial</span></td>
+<td>A hash detects change only if the original digest is already trusted. Anyone can change the message and recompute the hash.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>A digest does not keep a system running.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status open">Open</span></td>
+<td>A hash uses no secret key, so it does not prove who created the data.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status open">Open</span></td>
+<td>Anyone can compute the same digest. There is no signer.</td>
+</tr>
+</table>
+
+<pre>Week 1 answers: did these bytes stay the same, if I already trust the old hash?
+Week 1 leaves open: hiding, sender identity, and public proof.
+</pre>
+</section>
+
+<section id="week2" class="card">
+<h2>Part 4 — Week 2 Symmetric encryption</h2>
+<p>
+Notes: <a href="Week2/Notex.txt">Week2/Notex.txt</a>.
+Recap: <a href="Week2/Week2_Symmetric_Encryption_Combined_Notes.html">Week2_Symmetric_Encryption_Combined_Notes.html</a>.
+Week 2 is confidentiality with a shared secret key.
+The same AES or ChaCha20 key encrypts and decrypts.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>Ciphertext hides the plaintext from someone who does not have the key.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status open">Open</span></td>
+<td>Hidden data can still be modified. Week 2 modes do not reject a changed ciphertext by themselves.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>Encryption does not keep a service up.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status open">Open</span></td>
+<td>Anyone with the shared key can encrypt. Ciphertext does not uniquely prove who sent it.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status open">Open</span></td>
+<td>Both sides hold the same key, so either side could have created the ciphertext.</td>
+</tr>
+</table>
+
+<pre>Week 2 answers: can someone without the key read the data?
+Week 2 leaves open: modification checks, sender proof, and safe key sharing.
+</pre>
+</section>
+
+<section id="week3" class="card">
+<h2>Part 5 — Week 3 MAC</h2>
+<p>
+Notes: <a href="Week3/Notes.txt">Week3/Notes.txt</a>.
+Recap: <a href="Week3/Week3_Message_Authentication_Notes.html">Week3_Message_Authentication_Notes.html</a>.
+Week 3 is integrity and authentication.
+A MAC proves that the data came from someone who knows the secret key
+and that it was not changed. The message stays readable.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status open">Open</span></td>
+<td>HMAC, GMAC, and CMAC do not hide the message. Encryption is not used in the Week 3 demos.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>The receiver recomputes the tag. A changed message or tag fails verification.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>A MAC checks a message. It does not keep a system available.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>Only a holder of the shared MAC key can create a valid tag.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status open">Open</span></td>
+<td>Both sides know the same key, so either side could have made the tag.</td>
+</tr>
+</table>
+
+<pre>Week 3 answers: was this readable message changed, and did a key holder make the tag?
+Week 3 leaves open: hiding the message, and proof that only one named sender created it.
+</pre>
+</section>
+
+<section id="week4" class="card">
+<h2>Part 6 — Week 4 AEAD</h2>
+<p>
+Notes: <a href="Week4/Notes.txt">Week4/Notes.txt</a>.
+Recap: <a href="Week4/Week4_Authenticated_Encryption_Notes.html">Week4_Authenticated_Encryption_Notes.html</a>.
+Week 4 combines confidentiality, integrity, and authentication.
+The receiver decrypts only if the tag is valid.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>AES-GCM, AES-CCM, and ChaCha20-Poly1305 hide the plaintext.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>If the ciphertext, tag, nonce, or AAD check fails, the receiver rejects the message.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>AEAD protects one message. It does not keep a service available.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>A valid tag proves the message was protected by a holder of the shared AEAD key.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status open">Open</span></td>
+<td>The AEAD key is still shared. Either side could have created the ciphertext and tag.</td>
+</tr>
+</table>
+
+<div class="note">
+  Week 4 notes also leave <strong>replay</strong> open.
+  AEAD proves a packet was not modified. It does not, by itself, prove the packet is new.
+  A protocol still needs a sequence number, timestamp, or remembered nonce.
+</div>
+</section>
+
+<section id="week5" class="card">
+<h2>Part 7 — Week 5 Public keys</h2>
+<p>
+Notes: <a href="Week5/Notes.txt">Week5/Notes.txt</a>.
+Recap: <a href="Week5/Week5_Asymmetric_Cryptography_Notes.html">Week5_Asymmetric_Cryptography_Notes.html</a>.
+A public key can be shared. The private key stays secret.
+RSA and ECC in Week 5 encrypt and decrypt.
+Ed25519 signs and verifies.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>RSA and ECC encrypt a short message toward the private-key holder. Only that private key can decrypt.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status preview">Preview</span></td>
+<td>Ed25519 verify fails if the message or signature changed. RSA signatures and ECDSA remain Week 7.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>Public-key tools do not keep a system available.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status partial">Partial</span></td>
+<td>RSA/ECC encrypt does not prove who sent the message, because anyone with the public key can encrypt. Ed25519 verify proves the matching private key signed, if that public key is trusted.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status preview">Preview</span></td>
+<td>Ed25519 uses a private signing key. The Week 5 notes preview this. The full signature week is still Week 7.</td>
+</tr>
+</table>
+
+<div class="warn">
+  A valid signature proves control of a private key.
+  It still needs a trusted answer to: whose public key is this?
+  That binding is PKI, planned for Week 8.
+</div>
+</section>
+
+<section id="week6" class="card">
+<h2>Part 8 — Week 6 Key exchange</h2>
+<p>
+Notes: <a href="Week6/Notes.txt">Week6/Notes.txt</a>.
+Recap: <a href="Week6/Week6_X25519_Notes.html">Week6_X25519_Notes.html</a>.
+Two parties compute the same shared secret. The secret itself is never sent.
+DH, ECDH, and X25519 do not encrypt a message by themselves.
+A later KDF turns the secret into AES keys.
+</p>
+
+<table>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status partial">Partial</span></td>
+<td>Key exchange creates the later session secret without sending it. Message hiding starts only after HKDF and AEAD. The ECDH and X25519 demos then use AES-GCM. Classic DH in Week 6 only computes the secret.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status open">Open</span></td>
+<td>Unauthenticated key exchange does not prove the public values were unchanged or authentic. After AES-GCM starts, message integrity comes from the AEAD tag.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>Key exchange does not keep a service available.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status open">Open</span></td>
+<td>The notes say unauthenticated key exchange does not prove who the other side is. A middle person can swap public values.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status open">Open</span></td>
+<td>A shared secret is known by both sides. It is not a one-signer proof.</td>
+</tr>
+</table>
+
+<pre>Week 6 answers: how can two sides create the same secret without sending the secret?
+Week 6 leaves open: who sent the public value? Signatures and certificates close that later.
+</pre>
+</section>
+
+<section id="open" class="card">
+<h2>Part 9 — Still open after Week 6</h2>
+<table>
+<tr><th>Goal or gap</th><th>Status after Week 6</th><th>Why it is still open</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status mapped">Mostly mapped</span></td>
+<td>Covered when encryption or AEAD is used. Key exchange itself still needs a later cipher.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status partial">Partial</span></td>
+<td>MAC and AEAD check messages with a shared key. Public proof still needs signatures.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>Weeks 1–6 do not implement uptime, backups, or flood protection.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status preview">Preview only</span></td>
+<td>Ed25519 showed private-key signing. RSA signatures, ECDSA, and the full signature week are still Week 7.</td>
+</tr>
+<tr>
+<td>Identity of a public key</td>
+<td><span class="status open">Open</span></td>
+<td>A public key, DH value, or X25519 key still needs proof of who sent it.</td>
+</tr>
+<tr>
+<td>Replay / freshness</td>
+<td><span class="status open">Open</span></td>
+<td>A valid old AEAD packet can be sent again unless the protocol adds freshness data.</td>
+</tr>
+<tr>
+<td>Safe key sharing</td>
+<td><span class="status partial">Partial</span></td>
+<td>Week 6 computes a shared secret. That secret still needs authentication of the public values.</td>
+</tr>
+</table>
+</section>
+
+<section id="later" class="card">
+<h2>Part 10 — What Weeks 7 and 8 will close</h2>
+<table>
+<tr><th>Later week</th><th>What it adds</th><th>Open point it targets</th></tr>
+<tr>
+<td>Week 7 Digital signatures</td>
+<td>RSA signatures, ECDSA, and Ed25519 sign/verify</td>
+<td>Public proof that one private-key holder signed, plus integrity of the signed bytes, plus non-repudiation</td>
+</tr>
+<tr>
+<td>Week 8 Certificates and PKI</td>
+<td>X.509 certificates, CAs, and certificate chains</td>
+<td>Whose public key is this? Bind the key to a name and trust that binding</td>
+</tr>
+</table>
+
+<p>
+Pre-study pages:
+<a href="Week7/Week7_Digital_Signature_Notes.html">Week7_Digital_Signature_Notes.html</a>
+and
+<a href="Week7/Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+</p>
+
+<div class="note">
+  After Week 6, the missing pieces for this study path are:
+  who signed, whose public key, and non-repudiation.
+  Availability remains outside these crypto weeks.
+</div>
+</section>
+
+<section id="checklist" class="card">
+<h2>Part 11 — Weekly review checklist</h2>
+<p>
+Use these questions each week. Answer them from the notes of the week you just finished.
+</p>
+<ol>
+<li>Did this week hide data? If yes, confidentiality moved forward.</li>
+<li>Did this week detect change? If yes, integrity moved forward.</li>
+<li>Did this week prove who created the message? Shared-key authentication and signatures are different answers.</li>
+<li>Could both sides create the same proof? If yes, non-repudiation is still open.</li>
+<li>Did this week keep a system running? If no, availability is still open.</li>
+<li>What is the leftover question for next week?</li>
+</ol>
+
+<pre>Week 1 leftover: anyone can recompute a hash
+Week 2 leftover: hidden data can still be modified; sharing the AES key is hard
+Week 3 leftover: both sides know the MAC key
+Week 4 leftover: AEAD still uses a shared key; replay is still possible
+Week 5 leftover: whose public key is this?
+Week 6 leftover: who sent the DH / ECDH / X25519 public value?
+</pre>
+</section>
+
+</main>
+
+<footer>
+Weeks 1–6 CIA and Open Points Review • Use this page each week to see what is mapped and what is still open
+</footer>
+
+</body>
+</html>
