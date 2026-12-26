@@ -260,7 +260,7 @@
         Weeks 1 to 5 are complete and on track. Each of those weeks also
         includes extra hands-on work and recap notes. Week 6 has classic
         Diffie-Hellman, ECDH on P-256, and X25519.
-        Weeks 7 to 12 are still ahead.
+        Week 7 has started with RSA signatures. ECDSA, Ed25519 review, and Weeks 8 to 12 are still ahead.
       </p>
       <p>
         Weekly CIA review:
@@ -307,7 +307,7 @@
           <tr>
             <td>Week 7</td>
             <td>Digital signatures: RSA, ECDSA, EdDSA / Ed25519</td>
-            <td>Planned. Pre-study signature and PKI notes are ready. Ed25519 was previewed in Week 5</td>
+            <td>In progress. RSA sign/verify demos started. ECDSA and Ed25519 still ahead</td>
           </tr>
           <tr>
             <td>Week 8</td>
@@ -637,7 +637,7 @@
 
       <div class="week">
         <h3>Week 7: Digital Signatures</h3>
-        <div class="status status-next">Planned</div>
+        <div class="status status-next">In progress</div>
         <p><strong>Job:</strong> Prove who signed a message, and that the message was not changed.</p>
         <p>
           This is the signature week. Encryption hides a message.
@@ -690,6 +690,13 @@
         <ul>
           <li><a href="src/Week7/Week7_Digital_Signature_Notes.html"><code>Week7_Digital_Signature_Notes.html</code></a> — beginner explanation of sign, verify, RSA, ECDSA, and Ed25519</li>
           <li><a href="src/Week7/Week7_PKI_Notes.html"><code>Week7_PKI_Notes.html</code></a> — beginner explanation of certificates, CAs, and trust chains</li>
+        </ul>
+        <h4>Started hands-on</h4>
+        <ul>
+          <li><a href="src/Week7/01_RSA_keygen.c"><code>01_RSA_keygen.c</code></a> — generate RSA-2048 for Week 7 signatures</li>
+          <li><a href="src/Week7/02_RSA_sign.c"><code>02_RSA_sign.c</code></a> — SHA-256, RSA private sign, public verify, tamper reject</li>
+          <li>RSA notes: <a href="src/Week7/Week7_RSA_Notes.html"><code>Week7_RSA_Notes.html</code></a></li>
+          <li>Week 7 notes: <a href="src/Week7/Notes.txt"><code>src/Week7/Notes.txt</code></a></li>
         </ul>
         <p><strong>Outcome:</strong> Explain why signatures prove authenticity and the difference between encryption and signatures.</p>
       </div>
@@ -889,6 +896,7 @@
       <p class="small-note">
         Roadmap updated after the Week 1 to Week 5 review. Weeks 1-5 are complete.
         Week 6 has classic Diffie-Hellman, ECDH on P-256, and X25519.
+        Week 7 has started with RSA signatures.
       </p>
     </footer>
   </div>

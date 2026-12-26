@@ -1,0 +1,114 @@
+Week 7 - Digital Signatures
+===========================
+
+Focus
+-----
+Week 7 is about digital signatures.
+A signature proves who signed a message, and that the message
+was not changed.
+
+Encryption hides a message.
+A signature does not hide the message. The message can stay readable.
+
+Week 7 starts with RSA signatures.
+ECDSA on P-256 comes next.
+Ed25519 is reviewed after that, from the Week 5 preview.
+
+Week 5 RSA used the public key to encrypt and the private key to decrypt.
+Week 7 RSA uses the private key to sign and the public key to verify.
+
+Pre-study pages
+---------------
+Week7_Digital_Signature_Notes.html
+Week7_PKI_Notes.html
+CIA review: ../CIA_Open_Points_Review.html
+
+Topics
+------
+- Signing and verification
+- Hash first, then sign
+- RSA PKCS#1 v1.5 signatures with SHA-256
+- Difference between RSA encrypt and RSA sign
+- Tamper reject for a changed message or signature
+- Non-repudiation, at beginner level
+- Why a valid signature still needs a trusted public key
+
+Hands-on files
+--------------
+01_RSA_keygen.c    Generate RSA-2048 and save week7_rsa_public.pem
+                   and week7_rsa_private.pem
+02_RSA_sign.c      Load those files, sign with the private key,
+                   verify with the public key, then reject a changed
+                   message and a changed signature
+
+Recap page
+----------
+Week7_RSA_Notes.html     Beginner RSA signature explanation
+
+Build
+-----
+cd src/Week7
+make
+make clean
+./01_RSA_keygen
+./02_RSA_sign
+
+RSA signatures in this demo
+---------------------------
+- RSA-2048
+- Signature size: 256 bytes
+- Hash: SHA-256, 32 bytes
+- Padding: RSASSA-PKCS1-v1_5
+- The signed value is DigestInfo: SHA-256 OID plus the 32-byte digest
+- Private key signs. Public key verifies.
+- The message stays readable.
+
+Sign flow
+---------
+message
+  -> SHA-256 digest
+  -> DigestInfo
+  -> wc_RsaSSL_Sign() with the private key
+  -> 256-byte signature
+
+Verify flow
+-----------
+received message
+  -> SHA-256 digest
+  -> DigestInfo
+received signature
+  -> wc_RsaSSL_Verify() with the public key
+  -> compare recovered DigestInfo with the local DigestInfo
+
+A changed message changes the digest, so verify fails.
+A changed signature fails the RSA check.
+
+wolfSSL APIs
+------------
+wc_InitRng(), wc_FreeRng()
+wc_InitRsaKey(), wc_MakeRsaKey(), wc_RsaSetRNG()
+wc_RsaEncryptSize()
+wc_RsaKeyToPublicDer(), wc_RsaKeyToDer(), wc_DerToPem(), wc_PemToDer()
+wc_RsaPublicKeyDecode(), wc_RsaPrivateKeyDecode(), wc_FreeDer()
+wc_Sha256Hash()
+wc_HashGetOID(), wc_EncodeSignature()
+wc_RsaSSL_Sign(), wc_RsaSSL_Verify()
+wc_FreeRsaKey()
+
+Key reminders
+-------------
+- Private key signs. Public key verifies.
+- RSA encrypt padding and RSA signature padding are different.
+- Hash first. RSA does not sign a long file directly.
+- Anyone with the public key can verify.
+- Only the private-key holder can create a valid signature.
+- A valid signature does not by itself prove whose public key this is.
+  That binding is Week 8 PKI.
+- Run 01_RSA_keygen first so the Week 7 PEM files exist.
+- This wolfSSL build needs --enable-keygen for wc_MakeRsaKey().
+- Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.
+
+Still ahead in Week 7
+---------------------
+ECDSA on P-256
+Ed25519 review from Week 5

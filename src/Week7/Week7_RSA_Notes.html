@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 7 - RSA Signature Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 7 — RSA signatures explained slowly</h1>
+  <p>A beginner page for RSA-2048 sign, verify, DigestInfo, and the Week 7 RSA programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 7</div>
+  <div class="tag">RSA</div>
+  <div class="tag">Sign</div>
+  <div class="tag">Verify</div>
+  <div class="tag">SHA-256</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read
+    <a href="Week7_Digital_Signature_Notes.html">Week7_Digital_Signature_Notes.html</a>
+    first if you have not already. That page explains what a signature is.
+    This page is the RSA hands-on step.
+    Week 5 RSA hid a short message. Week 7 RSA proves who signed a message.
+    ECDSA and Ed25519 come after this RSA demo.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Start from Week 5 RSA</a></li>
+      <li><a href="#keys">Part 2 — Same key pair, opposite jobs</a></li>
+      <li><a href="#hash">Part 3 — Hash first, then make DigestInfo</a></li>
+      <li><a href="#sign">Part 4 — Private key signs</a></li>
+      <li><a href="#verify">Part 5 — Public key verifies</a></li>
+      <li><a href="#demo">Part 6 — What the Week 7 programs do</a></li>
+      <li><a href="#api">Part 7 — APIs used by the RSA signature programs</a></li>
+      <li><a href="#pss">Part 8 — PKCS#1 v1.5 and PSS</a></li>
+      <li><a href="#open">Part 9 — What RSA signatures still leave open</a></li>
+      <li><a href="#revision">Part 10 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Start from Week 5 RSA</h2>
+<p>
+Week 5 already built an RSA-2048 key pair and used it to hide a short message.
+Week 7 uses RSA again, with the keys doing the opposite jobs.
+</p>
+
+<table>
+<tr><th>Question</th><th>Week 5 RSA</th><th>Week 7 RSA</th></tr>
+<tr>
+<td>What is the goal?</td>
+<td>Hide a short message</td>
+<td>Prove who signed a message, and that it was not changed</td>
+</tr>
+<tr>
+<td>Public key job</td>
+<td>Encrypt</td>
+<td>Verify</td>
+</tr>
+<tr>
+<td>Private key job</td>
+<td>Decrypt</td>
+<td>Sign</td>
+</tr>
+<tr>
+<td>Does the message stay readable?</td>
+<td>No, after encryption</td>
+<td>Yes. The signature is extra bytes beside the message.</td>
+</tr>
+<tr>
+<td>Output size</td>
+<td>256-byte ciphertext</td>
+<td>256-byte signature</td>
+</tr>
+</table>
+
+<div class="note">
+  The main idea: private key signs, public key verifies.
+  Anyone with the public key can check the signature.
+  Only the private-key holder can create a valid signature.
+</div>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 2 — Same key pair, opposite jobs</h2>
+<pre>Public key  = (n, e)     can be shared
+Private key = (n, d)     must stay secret
+
+Week 5:
+  ciphertext = padded_plaintext^e mod n
+  plaintext  = ciphertext^d mod n
+
+Week 7:
+  signature  = padded_digest^d mod n
+  check      = signature^e mod n
+</pre>
+<p>
+You do not implement that modular arithmetic in the C file.
+wolfSSL does it. You do need to remember the key roles.
+</p>
+
+<table>
+<tr><th>File</th><th>Who may have it</th><th>Week 7 job</th></tr>
+<tr>
+<td><code>week7_rsa_public.pem</code></td>
+<td>Anyone. Verify needs this.</td>
+<td>Verify a signature</td>
+</tr>
+<tr>
+<td><code>week7_rsa_private.pem</code></td>
+<td>Only the signer. Sign needs this.</td>
+<td>Create a signature</td>
+</tr>
+</table>
+</section>
+
+<section id="hash" class="card">
+<h2>Part 3 — Hash first, then make DigestInfo</h2>
+<p>
+RSA does not sign a long message directly.
+The Week 7 demo first hashes the message with SHA-256.
+</p>
+<pre>message  = "Week7 RSA private sign demo"
+digest   = SHA-256(message)          32 bytes
+</pre>
+<p>
+PKCS#1 v1.5 RSA signatures then wrap that digest in a small structure called
+<strong>DigestInfo</strong>. DigestInfo names the hash algorithm and carries
+the digest bytes.
+</p>
+<pre>DigestInfo = SHA-256 algorithm name + 32-byte digest
+</pre>
+<p>
+The Week 7 program prints the SHA-256 digest and the DigestInfo length.
+<code>wc_EncodeSignature()</code> builds DigestInfo.
+</p>
+
+<div class="note">
+  This is Week 1 coming back. If the message changes, SHA-256 changes.
+  The signature was made over the old DigestInfo, so verify fails.
+</div>
+</section>
+
+<section id="sign" class="card">
+<h2>Part 4 — Private key signs</h2>
+<pre>1. Hash the message with SHA-256.
+2. Encode DigestInfo.
+3. Apply PKCS#1 v1.5 signature padding.
+4. Compute signature = padded^d mod n
+5. RSA-2048 signature length is 256 bytes.
+</pre>
+<p>
+<code>wc_RsaSSL_Sign()</code> does steps 3 and 4.
+The C file still hashes and encodes DigestInfo first, so the sign path stays visible.
+</p>
+<p>
+The message is not an input to the RSA private-key operation.
+Only DigestInfo is. The signature is not a ciphertext of the message.
+</p>
+</section>
+
+<section id="verify" class="card">
+<h2>Part 5 — Public key verifies</h2>
+<pre>1. Hash the received message with SHA-256.
+2. Encode the expected DigestInfo.
+3. Recover bytes from the signature with the public key:
+     recovered = signature^e mod n
+4. Check PKCS#1 v1.5 padding.
+5. Compare recovered DigestInfo with the expected DigestInfo.
+6. Accept only if they match.
+</pre>
+<p>
+<code>wc_RsaSSL_Verify()</code> recovers the signed bytes.
+The Week 7 program then compares those bytes with the DigestInfo it computed
+from the received message.
+</p>
+
+<h3>What a failed verify means</h3>
+<ul>
+<li>The message was changed, so the digest no longer matches.</li>
+<li>The signature was changed, so RSA recover or padding fails.</li>
+<li>A different public key was used.</li>
+</ul>
+<p>
+After a successful verify, <code>02_RSA_sign.c</code> changes one message byte
+and one signature byte, and expects both checks to reject.
+</p>
+</section>
+
+<section id="demo" class="card">
+<h2>Part 6 — What the Week 7 programs do</h2>
+
+<h3><code>01_RSA_keygen.c</code></h3>
+<pre>wc_InitRng()
+wc_InitRsaKey()
+wc_MakeRsaKey()          RSA-2048
+save week7_rsa_public.pem
+save week7_rsa_private.pem
+</pre>
+
+<h3><code>02_RSA_sign.c</code></h3>
+<pre>load private key
+SHA-256(message)
+DigestInfo
+wc_RsaSSL_Sign()
+load public key
+wc_RsaSSL_Verify()
+compare recovered DigestInfo
+change one message byte and verify again
+change one signature byte and verify again
+</pre>
+
+<p>
+Build and run:
+</p>
+<pre>cd src/Week7
+make
+./01_RSA_keygen
+./02_RSA_sign
+</pre>
+</section>
+
+<section id="api" class="card">
+<h2>Part 7 — APIs used by the RSA signature programs</h2>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_MakeRsaKey()</code></td><td>Create the RSA-2048 key pair.</td><td>0</td></tr>
+<tr><td><code>wc_Sha256Hash()</code></td><td>Hash the message to 32 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_HashGetOID()</code></td><td>Get the SHA-256 algorithm identifier for DigestInfo.</td><td>positive OID</td></tr>
+<tr><td><code>wc_EncodeSignature()</code></td><td>Wrap the digest as DigestInfo.</td><td>encoded length</td></tr>
+<tr><td><code>wc_RsaSSL_Sign()</code></td><td>Sign DigestInfo with the private key.</td><td>256 for RSA-2048</td></tr>
+<tr><td><code>wc_RsaSSL_Verify()</code></td><td>Recover the signed DigestInfo with the public key.</td><td>recovered length</td></tr>
+<tr><td><code>wc_RsaSetRNG()</code></td><td>Attach the RNG used for RSA blinding.</td><td>0</td></tr>
+</table>
+
+<div class="note">
+  <code>wc_RsaSSL_Sign()</code> and <code>wc_RsaSSL_Verify()</code> return a
+  length on success, not 0. A failed verify usually returns a negative value.
+  The Week 7 program then treats that as “signature rejected.”
+</div>
+</section>
+
+<section id="pss" class="card">
+<h2>Part 8 — PKCS#1 v1.5 and PSS</h2>
+<p>
+This first RSA demo uses RSASSA-PKCS1-v1_5 with SHA-256.
+That is the older, widely seen RSA signature padding.
+</p>
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr>
+<td>RSASSA-PKCS1-v1_5</td>
+<td>Used by this Week 7 demo. The hash is wrapped in DigestInfo, then padded.</td>
+</tr>
+<tr>
+<td>RSASSA-PSS</td>
+<td>Newer RSA signature padding. Preferred for new RSA signature designs. wolfSSL APIs include <code>wc_RsaPSS_Sign()</code> and <code>wc_RsaPSS_Verify()</code>.</td>
+</tr>
+</table>
+
+<div class="warn">
+  RSA encrypt padding and RSA signature padding are different.
+  Week 5 used encryption padding. Week 7 uses signature padding.
+  Using the wrong padding is a real bug.
+</div>
+</section>
+
+<section id="open" class="card">
+<h2>Part 9 — What RSA signatures still leave open</h2>
+<p>
+A valid RSA signature proves that the matching private key signed these bytes.
+It does not, by itself, prove whose public key this is.
+</p>
+<pre>Verify answers:
+  Does this signature match this message and this RSA public key?
+
+Verify does not answer:
+  Does this public key belong to Bob, or to example.com?
+</pre>
+<p>
+That leftover question is PKI, on
+<a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+Week 7 still has ECDSA and the Ed25519 review after this RSA demo.
+</p>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 10 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>Which RSA key signs?</td>
+<td>The private key.</td>
+</tr>
+<tr>
+<td>Which RSA key verifies?</td>
+<td>The public key.</td>
+</tr>
+<tr>
+<td>Does an RSA signature hide the message?</td>
+<td>No. Hiding was the Week 5 RSA job.</td>
+</tr>
+<tr>
+<td>Why hash first?</td>
+<td>RSA signs a short DigestInfo, not a long file.</td>
+</tr>
+<tr>
+<td>How large is an RSA-2048 signature?</td>
+<td>256 bytes.</td>
+</tr>
+<tr>
+<td>What padding does this demo use?</td>
+<td>RSASSA-PKCS1-v1_5 with SHA-256.</td>
+</tr>
+<tr>
+<td>What happens if the message or signature changes?</td>
+<td>Verify rejects it.</td>
+</tr>
+<tr>
+<td>Does a valid signature prove whose key this is?</td>
+<td>No. That binding needs a trusted public key or a certificate.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  generate RSA-2048 → private key stays secret → hash the message →
+  DigestInfo → private sign → public verify → reject any change →
+  still ask whose public key this is.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 7 RSA Signature Notes • Beginner explanation of RSA sign and verify
+</footer>
+
+</body>
+</html>
