@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 7 - EdDSA / Ed25519 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 7 — EdDSA / Ed25519 explained slowly</h1>
+  <p>A beginner page for the Week 5 preview, deterministic signing, SHA-512 inside the algorithm, sign, verify, and the Week 7 programs</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 7</div>
+  <div class="tag">Ed25519</div>
+  <div class="tag">Sign</div>
+  <div class="tag">Verify</div>
+  <div class="tag">SHA-512</div>
+  <div class="tag">wolfSSL</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Start with
+    <a href="Week7_Digital_Signature_Notes.html">Week7_Digital_Signature_Notes.html</a>,
+    <a href="Week7_RSA_Notes.html">Week7_RSA_Notes.html</a>,
+    and
+    <a href="Week7_ECDSA_Notes.html">Week7_ECDSA_Notes.html</a>
+    if you have not already.
+    Week 5 already previewed Ed25519 in
+    <a href="../Week5/Week5_Ed25519_Notes.html">Week5_Ed25519_Notes.html</a>.
+    This Week 7 page reviews that work next to RSA and ECDSA.
+    The Week 7 C programs use their own PEM files.
+    They do not reuse the Week 5 key files.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Ed25519 is a signature job in Week 7</a></li>
+      <li><a href="#families">Part 1b — Keep RSA, ECDSA, and Ed25519 apart</a></li>
+      <li><a href="#names">Part 2 — EdDSA, Ed25519, and the Curve25519 family</a></li>
+      <li><a href="#keys">Part 3 — What an Ed25519 key pair is</a></li>
+      <li><a href="#generate">Part 4 — How the public and private keys are generated</a></li>
+      <li><a href="#hash">Part 5 — Hash inside the algorithm, SHA-512</a></li>
+      <li><a href="#sign">Part 6 — How the signature is made</a></li>
+      <li><a href="#verify">Part 7 — How verification is done</a></li>
+      <li><a href="#same">Part 8 — Why the same message always gives the same signature</a></li>
+      <li><a href="#clamp">Part 9 — Tiny clamping example</a></li>
+      <li><a href="#demo">Part 10 — What the Week 7 Ed25519 programs do</a></li>
+      <li><a href="#api">Part 11 — APIs used by the Ed25519 programs</a></li>
+      <li><a href="#open">Part 12 — What Ed25519 still leaves open</a></li>
+      <li><a href="#revision">Part 13 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Ed25519 is a signature job in Week 7</h2>
+<p>
+Week 5 used Ed25519 as a preview of signing.
+Week 7 is the signature week, so Ed25519 now sits next to RSA and ECDSA.
+</p>
+
+<table>
+<tr><th>Week</th><th>Ed25519 job</th><th>What is calculated</th></tr>
+<tr>
+<td>Week 5 preview</td>
+<td>Show that a private key can sign and a public key can verify</td>
+<td>A 64-byte signature</td>
+</tr>
+<tr>
+<td>Week 6 X25519</td>
+<td>Agree on a shared secret. That is a different algorithm.</td>
+<td>Shared secret <code>S</code></td>
+</tr>
+<tr>
+<td>Week 7 review</td>
+<td>Prove who signed a message, next to RSA and ECDSA</td>
+<td>A 64-byte signature. No shared secret is made.</td>
+</tr>
+</table>
+
+<div class="warn">
+  Ed25519 does not calculate a Week 6 X25519 shared secret.
+  There is no “mix my private key with your public key” step.
+  The signer uses one private key. The verifier uses the matching public key.
+</div>
+
+<p>
+The main idea is the same as RSA and ECDSA signatures:
+private key signs, public key verifies.
+The message can stay readable. The signature is extra bytes beside the message.
+</p>
+</section>
+
+<section id="families" class="card">
+<h2>Part 1b — Keep RSA, ECDSA, and Ed25519 apart</h2>
+<p>
+Week 7 has three signature families. A 32-byte key size does not make
+ECDSA and Ed25519 the same algorithm.
+</p>
+<table>
+<tr><th>Question</th><th>RSA-2048</th><th>ECDSA on P-256</th><th>EdDSA / Ed25519</th></tr>
+<tr>
+<td>Math</td>
+<td>Large modulus <code>n</code></td>
+<td>Curve P-256</td>
+<td>Edwards curve Ed25519</td>
+</tr>
+<tr>
+<td>Private key</td>
+<td>RSA private exponent</td>
+<td>Secret number <code>d</code>, 32 bytes</td>
+<td>32-byte seed, then SHA-512 and clamping</td>
+</tr>
+<tr>
+<td>Public key used to verify</td>
+<td><code>(n, e)</code></td>
+<td>Point <code>Q</code></td>
+<td>Point <code>A</code>, 32 bytes</td>
+</tr>
+<tr>
+<td>Hash</td>
+<td>SHA-256, then DigestInfo</td>
+<td>SHA-256 first, then sign the digest</td>
+<td>SHA-512 inside the algorithm</td>
+</tr>
+<tr>
+<td>Fresh random nonce each sign?</td>
+<td>This PKCS#1 v1.5 demo does not use one</td>
+<td>Yes. Fresh secret <code>k</code></td>
+<td>No. The nonce is made from the key and the message.</td>
+</tr>
+<tr>
+<td>Same message twice</td>
+<td>Same signature in this demo</td>
+<td>Signature bytes can change</td>
+<td>Same signature</td>
+</tr>
+<tr>
+<td>Signature size</td>
+<td>256 bytes</td>
+<td>DER <code>(r, s)</code>, often 70 to 72 bytes</td>
+<td>64 bytes</td>
+</tr>
+<tr>
+<td>Week 7 files</td>
+<td><code>01_RSA_keygen.c</code>, <code>02_RSA_sign.c</code></td>
+<td><code>03_ECDSA_keygen.c</code>, <code>04_ECDSA_sign.c</code></td>
+<td><code>05_Ed25519_keygen.c</code>, <code>06_Ed25519_sign.c</code></td>
+</tr>
+</table>
+<div class="warn">
+  P-256 ECDSA keys cannot verify Ed25519 signatures.
+  Ed25519 keys cannot verify ECDSA signatures.
+  Week 7 RSA keys cannot verify either elliptic-curve signature.
+</div>
+</section>
+
+<section id="names" class="card">
+<h2>Part 2 — EdDSA, Ed25519, and the Curve25519 family</h2>
+<p>
+These names belong together. They are easy to mix up.
+</p>
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr>
+<td>EdDSA</td>
+<td>The signature family. Edwards-curve Digital Signature Algorithm.</td>
+</tr>
+<tr>
+<td>Ed25519</td>
+<td>The EdDSA algorithm used in this course. Curve Ed25519, SHA-512, 64-byte signature.</td>
+</tr>
+<tr>
+<td>Curve25519 family</td>
+<td>The elliptic-curve family. The prime field uses <code>2^255 - 19</code>.</td>
+</tr>
+<tr>
+<td>X25519</td>
+<td>The Week 6 key-agreement partner. It agrees a shared secret.</td>
+</tr>
+</table>
+<pre>Same curve family
+  Ed25519  -> sign and verify
+  X25519   -> agree a shared secret
+</pre>
+<div class="note">
+  Do not use an Ed25519 signing key as an X25519 key in this course.
+  The two algorithms share a family, and they still have different jobs
+  and different key formats.
+  The longer X25519 page is
+  <a href="../Week6/Week6_X25519_Notes.html">Week6_X25519_Notes.html</a>.
+</div>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 3 — What an Ed25519 key pair is</h2>
+<p>
+Ed25519 uses a public curve. Everyone already knows the curve and one special
+starting point on that curve. That starting point is called <code>B</code>.
+It plays the same role as <code>G</code> in the ECDSA notes.
+</p>
+<table>
+<tr><th>Name</th><th>Beginner meaning</th></tr>
+<tr><td>Curve</td><td>The public playing field. This page uses Ed25519.</td></tr>
+<tr><td><code>B</code></td><td>A public starting point that everyone knows.</td></tr>
+<tr><td>Private seed</td><td>32 secret random bytes. Keep them hidden.</td></tr>
+<tr><td>Secret scalar <code>a</code></td><td>A secret number made from the seed by SHA-512 and clamping.</td></tr>
+<tr><td>Secret prefix</td><td>The last 32 SHA-512 bytes of the seed. Signing uses this later to make the nonce.</td></tr>
+<tr><td>Public key <code>A</code></td><td>A new point made from the secret scalar: <code>A = a * B</code>.</td></tr>
+</table>
+<pre>Private seed:  32 random bytes     secret
+Secret scalar: a                   secret, made from the seed
+Public key:    A = a * B           32 bytes, can be shared
+</pre>
+<p>
+Going from the seed to <code>A</code> is easy for the owner.
+Going from <code>A</code> back to the seed is hard.
+That is why <code>A</code> can be shared.
+</p>
+<h3>What wolfSSL stores</h3>
+<table>
+<tr><th>Item</th><th>Size</th><th>Meaning</th></tr>
+<tr><td>Stored private seed</td><td>32 bytes</td><td>The random bytes from the RNG. This is the private key in the PEM file.</td></tr>
+<tr><td>Public key</td><td>32 bytes</td><td>The compressed public point <code>A</code>.</td></tr>
+<tr><td>wolfSSL private buffer</td><td>64 bytes</td><td>32-byte seed followed by the 32-byte public key.</td></tr>
+<tr><td>Signature</td><td>64 bytes</td><td>Created later by the sign program. It is not part of key generation.</td></tr>
+</table>
+<div class="note">
+  The 32 random bytes are the stored private key.
+  They are not used directly as the multiplier.
+  Ed25519 first hashes those bytes with SHA-512, then uses the hashed result
+  to make the public key.
+</div>
+</section>
+
+<section id="generate" class="card">
+<h2>Part 4 — How the public and private keys are generated</h2>
+<p>
+<code>05_Ed25519_keygen.c</code> asks wolfSSL for a new key pair.
+<code>wc_ed25519_make_key()</code> performs these steps.
+</p>
+<ol>
+<li>The RNG produces 32 secret random bytes. Call this the private seed.</li>
+<li>SHA-512 hashes the 32-byte seed and produces 64 bytes.</li>
+<li>The first 32 hash bytes become the secret scalar, after a small bit cleanup called clamping.</li>
+<li>The last 32 hash bytes are kept as a secret prefix. Signing uses that prefix later.</li>
+<li>Compute the public point: <code>A = a * B</code>.</li>
+<li>Compress <code>A</code> into 32 public-key bytes.</li>
+<li>Store the 32-byte seed as the private key and the 32-byte point as the public key.</li>
+</ol>
+<pre>RNG
+  -> 32-byte private seed
+
+SHA-512(seed)
+  -> 64 hash bytes
+       first 32 bytes  -> clamp -> secret scalar a
+       last  32 bytes  -> secret prefix, used later when signing
+
+Public key A = a * B
+compress A -> 32-byte public key
+</pre>
+<p>
+Key generation still needs random bytes.
+After the key pair exists, signing does not need new random bytes.
+</p>
+<div class="note">
+  A full tiny Ed25519 example with small decimal numbers, like the RSA
+  <code>p = 61</code>, <code>q = 53</code> demo, is not practical here.
+  SHA-512 always outputs 64 bytes, and the real curve math is large.
+  The clamping example later on this page is the small arithmetic you can
+  follow by hand.
+</div>
+</section>
+
+<section id="hash" class="card">
+<h2>Part 5 — Hash inside the algorithm, SHA-512</h2>
+<p>
+RSA and ECDSA in this week hash the message with SHA-256 in the C program,
+then sign that digest.
+Ed25519 still hashes. The hash is SHA-512, and it happens inside
+<code>wc_ed25519_sign_msg()</code> and <code>wc_ed25519_verify_msg()</code>.
+</p>
+<pre>RSA:
+  message -> SHA-256 -> DigestInfo -> private sign
+
+ECDSA:
+  message -> SHA-256 digest -> private sign
+
+Ed25519:
+  message -> wc_ed25519_sign_msg()
+             inside: SHA-512 of the key and the message
+</pre>
+<p>
+The Week 7 Ed25519 C program therefore passes the message itself to the
+sign API. It does not call <code>wc_Sha256Hash()</code> first.
+Verify also receives the message, not a separate SHA-256 digest.
+</p>
+<div class="note">
+  “Hash first” still applies. The algorithm hashes internally.
+  A changed message still changes the hash that verify rebuilds, so verify fails.
+</div>
+</section>
+
+<section id="sign" class="card">
+<h2>Part 6 — How the signature is made</h2>
+<p>
+<code>06_Ed25519_sign.c</code> uses the private key to sign.
+Signing is deterministic: the same private key and the same message always
+produce the same 64-byte signature.
+</p>
+<pre>1. Hash the private seed again with SHA-512.
+2. Clamp the first 32 bytes to recover the secret scalar a.
+3. Use the last 32 hash bytes, plus the message, to make a secret nonce r.
+4. Compute point R = r * B.
+5. Hash R, the public key A, and the message.
+6. Compute S from r, that hash, and a.
+7. Signature = R bytes followed by S bytes. That is 64 bytes.
+</pre>
+<table>
+<tr><th>Value</th><th>Secret?</th><th>Meaning</th></tr>
+<tr><td>Private seed</td><td>Yes</td><td>The 32-byte private key.</td></tr>
+<tr><td>Scalar <code>a</code></td><td>Yes</td><td>Made from the seed. Used to compute <code>S</code>.</td></tr>
+<tr><td>Nonce <code>r</code></td><td>Yes</td><td>Made from the prefix and the message. It is not a fresh RNG value.</td></tr>
+<tr><td>Point <code>R</code></td><td>No, once published</td><td>First 32 bytes of the signature.</td></tr>
+<tr><td>Number <code>S</code></td><td>No, once published</td><td>Last 32 bytes of the signature.</td></tr>
+<tr><td>Public key <code>A</code></td><td>No</td><td>Needed later by verify.</td></tr>
+</table>
+<div class="warn">
+  The nonce <code>r</code> must stay secret while it is being used.
+  Ed25519 makes that nonce from the key and the message, so a broken RNG
+  during signing cannot reuse a bad ECDSA-style <code>k</code>.
+  Key generation still needs a good RNG.
+</div>
+</section>
+
+<section id="verify" class="card">
+<h2>Part 7 — How verification is done</h2>
+<p>
+Verify uses the public key. Anyone with that public key can check the signature.
+</p>
+<pre>1. Read the 64-byte signature as R followed by S.
+2. Read the 32-byte public key A.
+3. Hash R, A, and the received message. SHA-512 does this inside wolfSSL.
+4. Check that the signature matches the message and A.
+5. Accept only if that check passes.
+</pre>
+<p>
+If the message, the signature, or the public key was changed, verify fails.
+The Week 7 program changes one message byte, then changes one signature byte,
+and expects both checks to reject.
+</p>
+<div class="note">
+  Anyone with the public key can verify.
+  Only the private-key holder can create a valid signature.
+  A changed signature byte makes wolfSSL return <code>SIG_VERIFY_E</code>.
+  The Week 7 program treats that as “signature rejected.”
+</div>
+</section>
+
+<section id="same" class="card">
+<h2>Part 8 — Why the same message always gives the same signature</h2>
+<p>
+ECDSA chooses a fresh secret <code>k</code> for each signature.
+That is why two ECDSA signatures of one message can look different.
+</p>
+<p>
+Ed25519 builds the nonce from the private seed and the message.
+The same seed and the same message always rebuild the same nonce,
+so the same signature comes out.
+</p>
+<pre>ECDSA:
+  sign message once  -> signature A
+  sign message again -> signature B, often different bytes
+  both can still verify
+
+Ed25519:
+  sign message once  -> signature A
+  sign message again -> signature A again
+  verify still checks the signature that arrived
+</pre>
+<p>
+<code>06_Ed25519_sign.c</code> signs the same message twice and compares the
+two 64-byte signatures. They should match.
+</p>
+</section>
+
+<section id="clamp" class="card">
+<h2>Part 9 — Tiny clamping example</h2>
+<p>
+This uses the same clamp rules with one byte at a time.
+Real Ed25519 clamps a 32-byte hash half.
+</p>
+<h3>First byte: clear the lowest 3 bits</h3>
+<p>
+<code>248</code> is binary <code>11111000</code>.
+AND with 248 keeps the top 5 bits and clears the bottom 3 bits.
+</p>
+<pre>hash first byte     = 183 = 10110111
+248                 =       11111000
+183 AND 248         = 176 = 10110000
+</pre>
+<p>
+The lowest 3 bits changed from <code>111</code> to <code>000</code>.
+</p>
+<h3>Last byte: clear the top bit and set the next bit</h3>
+<pre>hash last byte      = 172 = 10101100
+AND 63              =  44 = 00101100   /* top 2 bits cleared */
+OR  64              = 108 = 01101100   /* second-highest bit set */
+</pre>
+<p>
+After this cleanup, that last byte is <code>108</code> instead of
+<code>172</code>.
+The real algorithm does the same bit work on the first 32 SHA-512 bytes,
+then uses those 32 bytes as the secret scalar <code>a</code>.
+</p>
+<p>
+Ed25519 uses <code>az[31] &= 63</code>.
+X25519 clamping is similar, and the last-byte mask is different.
+</p>
+</section>
+
+<section id="demo" class="card">
+<h2>Part 10 — What the Week 7 Ed25519 programs do</h2>
+
+<h3><code>05_Ed25519_keygen.c</code></h3>
+<pre>wc_InitRng()
+wc_ed25519_init()
+wc_ed25519_make_key()     random seed -> SHA-512 -> clamp -> A = a * B
+save week7_ed25519_public.pem
+save week7_ed25519_private.pem
+</pre>
+
+<table>
+<tr><th>File</th><th>Who may have it</th></tr>
+<tr><td><code>week7_ed25519_public.pem</code></td><td>Anyone. Verify needs this.</td></tr>
+<tr><td><code>week7_ed25519_private.pem</code></td><td>Only the signer. Sign needs this.</td></tr>
+</table>
+
+<h3><code>06_Ed25519_sign.c</code></h3>
+<pre>load private key
+wc_ed25519_sign_msg()
+sign the same message again and compare
+load public key
+wc_ed25519_verify_msg()
+change one message byte and verify again
+change one signature byte and verify again
+</pre>
+
+<p>
+The public PEM file starts with <code>BEGIN PUBLIC KEY</code>.
+The private PEM file starts with <code>BEGIN EDDSA PRIVATE KEY</code>.
+</p>
+<p>
+Build and run:
+</p>
+<pre>cd src/Week7
+make
+./05_Ed25519_keygen
+./06_Ed25519_sign
+</pre>
+<p>
+The RSA and ECDSA demos stay available as
+<code>./01_RSA_keygen</code>, <code>./02_RSA_sign</code>,
+<code>./03_ECDSA_keygen</code>, and <code>./04_ECDSA_sign</code>.
+</p>
+</section>
+
+<section id="api" class="card">
+<h2>Part 11 — APIs used by the Ed25519 programs</h2>
+<table>
+<tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
+<tr><td><code>wc_InitRng()</code></td><td>Start the random number generator used for key generation.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_init()</code></td><td>Prepare an empty Ed25519 key object.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_make_key()</code></td><td>Create the 32-byte seed and the 32-byte public key.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_size()</code></td><td>Return the private-key size. Ed25519 returns 32.</td><td>32</td></tr>
+<tr><td><code>wc_Ed25519PublicKeyToDer()</code></td><td>Export the public key as DER bytes.</td><td>DER length</td></tr>
+<tr><td><code>wc_Ed25519KeyToDer()</code></td><td>Export the private key as DER bytes, including the public key.</td><td>DER length</td></tr>
+<tr><td><code>wc_DerToPem()</code></td><td>Turn DER into a PEM file.</td><td>PEM length</td></tr>
+<tr><td><code>wc_PemToDer()</code></td><td>Turn a PEM file back into DER.</td><td>0</td></tr>
+<tr><td><code>wc_Ed25519PublicKeyDecode()</code></td><td>Load the public key from DER.</td><td>0</td></tr>
+<tr><td><code>wc_Ed25519PrivateKeyDecode()</code></td><td>Load the private key from DER.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_sign_msg()</code></td><td>Sign a message with the private key. SHA-512 happens inside.</td><td>0</td></tr>
+<tr><td><code>wc_ed25519_verify_msg()</code></td><td>Verify a signature with the public key. <code>res</code> is 1 when valid.</td><td>0 if the API ran and the signature is valid</td></tr>
+<tr><td><code>wc_ed25519_sig_size()</code></td><td>Return the signature size. Ed25519 returns 64.</td><td>64</td></tr>
+<tr><td><code>wc_ed25519_free()</code></td><td>Release the Ed25519 key object.</td><td>—</td></tr>
+<tr><td><code>wc_FreeRng()</code></td><td>Release the RNG.</td><td>0</td></tr>
+</table>
+<div class="note">
+  <code>wc_ed25519_sign_msg()</code> returns 0 on success.
+  <code>wc_ed25519_verify_msg()</code> returns 0 and writes 1 into
+  <code>res</code> when the signature is valid.
+  A bad signature returns <code>SIG_VERIFY_E</code>.
+  After the key pair exists, sign and verify do not need an RNG.
+  This wolfSSL build needs <code>--enable-ed25519</code>.
+</div>
+</section>
+
+<section id="open" class="card">
+<h2>Part 12 — What Ed25519 still leaves open</h2>
+<p>
+A valid Ed25519 signature proves that the matching private key signed these bytes.
+It does not, by itself, prove whose public key this is.
+</p>
+<pre>Verify answers:
+  Does this signature match this message and this Ed25519 public key?
+
+Verify does not answer:
+  Does this public key belong to Bob, or to example.com?
+</pre>
+<p>
+That leftover question is PKI, on
+<a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+RSA, ECDSA, and Ed25519 all leave that same identity question open.
+</p>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 13 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What is EdDSA in this course?</td>
+<td>The signature family. The algorithm used here is Ed25519.</td>
+</tr>
+<tr>
+<td>What is an Ed25519 private key?</td>
+<td>32 secret random bytes, called the seed.</td>
+</tr>
+<tr>
+<td>What is an Ed25519 public key?</td>
+<td>A 32-byte curve point <code>A = a * B</code>.</td>
+</tr>
+<tr>
+<td>Is the random seed used directly as the multiplier?</td>
+<td>No. SHA-512 hashes the seed first. The first 32 hash bytes are clamped to make <code>a</code>.</td>
+</tr>
+<tr>
+<td>Which hash does Ed25519 use?</td>
+<td>SHA-512, inside the sign and verify APIs.</td>
+</tr>
+<tr>
+<td>Does the C program call SHA-256 first?</td>
+<td>No. That was the RSA and ECDSA path. Ed25519 hashes inside wolfSSL.</td>
+</tr>
+<tr>
+<td>How large is an Ed25519 signature?</td>
+<td>64 bytes: 32 bytes of <code>R</code>, then 32 bytes of <code>S</code>.</td>
+</tr>
+<tr>
+<td>Why can two signatures of one message look the same?</td>
+<td>Signing is deterministic. The nonce is made from the key and the message.</td>
+</tr>
+<tr>
+<td>Does signing need an RNG after the key pair exists?</td>
+<td>No. Key generation still needs random bytes.</td>
+</tr>
+<tr>
+<td>Which Ed25519 key signs?</td>
+<td>The private key.</td>
+</tr>
+<tr>
+<td>Which Ed25519 key verifies?</td>
+<td>The public key.</td>
+</tr>
+<tr>
+<td>What happens if the message or signature changes?</td>
+<td>Verify rejects it.</td>
+</tr>
+<tr>
+<td>Can a P-256 ECDSA key verify an Ed25519 signature?</td>
+<td>No. The algorithms, curves, and key files are different.</td>
+</tr>
+<tr>
+<td>Does a valid signature prove whose key this is?</td>
+<td>No. That binding needs a trusted public key or a certificate.</td>
+</tr>
+</table>
+
+<div class="note">
+  <strong>Study sequence:</strong>
+  32-byte secret seed → SHA-512 → clamp to make scalar <code>a</code> →
+  public key <code>A = a * B</code> → save Week 7 PEM files →
+  private key signs a 64-byte signature → same message signs the same bytes →
+  public key verifies → reject a changed message or signature →
+  still ask whose public key this is.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 7 Ed25519 Notes • Week 5 review, deterministic sign, verify, and the three signature families
+</footer>
+
+</body>
+</html>

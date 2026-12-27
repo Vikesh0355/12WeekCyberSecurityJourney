@@ -11,9 +11,11 @@
  * Week 6 P-256 used the keys to make a shared secret.
  * Week 7 P-256 uses the private key to sign and the public key to verify.
  *
- * This program loads the key files created by 03_ECC_keygen.c:
- *   week7_ecc_public.pem
- *   week7_ecc_private.pem
+ * This program loads the key files created by 03_ECDSA_keygen.c:
+ *   week7_ecdsa_public.pem
+ *   week7_ecdsa_private.pem
+ *
+ * These are P-256 ECDSA keys. They are not Ed25519 keys.
  *
  * Sign path:
  *   message -> SHA-256 digest -> ECDSA private sign -> DER (r, s)
@@ -111,8 +113,8 @@
 #define ECDSA_PEM_MAX_BYTES      ((uint32_t)1024U)
 #define ECDSA_MESSAGE_MAX_BYTES  ((uint32_t)128U)
 
-static const char ECDSA_PUBLIC_KEY_FILE[] = "week7_ecc_public.pem";
-static const char ECDSA_PRIVATE_KEY_FILE[] = "week7_ecc_private.pem";
+static const char ECDSA_PUBLIC_KEY_FILE[] = "week7_ecdsa_public.pem";
+static const char ECDSA_PRIVATE_KEY_FILE[] = "week7_ecdsa_private.pem";
 
 static void print_hex(const char *label, const uint8_t *data, uint32_t length);
 static int32_t read_file(const char *path,
@@ -216,7 +218,7 @@ static int32_t read_file(const char *path,
         else
         {
             (void)printf("Failed to open %s\n", path);
-            (void)printf("Run ./03_ECC_keygen first\n");
+            (void)printf("Run ./03_ECDSA_keygen first\n");
         }
     }
 
@@ -613,6 +615,8 @@ int main(void)
     (void)printf("========================================\n");
     (void)printf("Week 7 ECDSA Sign / Verify Example\n");
     (void)printf("========================================\n");
+    (void)printf("Algorithm     : ECDSA on P-256\n");
+    (void)printf("Not this demo : EdDSA / Ed25519\n");
     (void)printf("Message       : %s\n", message);
     (void)printf("Message stays readable. The signature does not hide it.\n");
 

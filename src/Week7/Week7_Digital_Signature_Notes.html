@@ -121,6 +121,8 @@ footer {
     for the RSA hands-on demo, then
     <a href="Week7_ECDSA_Notes.html">Week7_ECDSA_Notes.html</a>
     for the ECDSA hands-on demo, then
+    <a href="Week7_Ed25519_Notes.html">Week7_Ed25519_Notes.html</a>
+    for the Ed25519 review, then
     <a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
     PKI answers the leftover question: which public key belongs to which person or website.
     Week 5 already previewed Ed25519 in
@@ -679,6 +681,10 @@ The important beginner facts are:
 Ed25519 is an EdDSA signature algorithm. Week 5 already generated keys,
 signed a message, verified it, and rejected a tampered signature.
 Week 7 reviews that work next to RSA and ECDSA.
+The Week 7 page is
+<a href="Week7_Ed25519_Notes.html">Week7_Ed25519_Notes.html</a>.
+The Week 7 programs are
+<code>05_Ed25519_keygen.c</code> and <code>06_Ed25519_sign.c</code>.
 </p>
 
 <pre>Private key : 32-byte seed
@@ -703,7 +709,9 @@ Week 6 used X25519 for key exchange. X25519 and Ed25519 are partners:
   message always produce the same signature. After the key pair exists,
   signing does not need new random bytes. Key generation still needs
   random bytes.
-  The longer Ed25519 explanation is in
+  The Week 7 Ed25519 explanation is in
+  <a href="Week7_Ed25519_Notes.html">Week7_Ed25519_Notes.html</a>.
+  The Week 5 preview is in
   <a href="../Week5/Week5_Ed25519_Notes.html">Week5_Ed25519_Notes.html</a>.
 </div>
 
@@ -785,6 +793,8 @@ programs.
   RSA sign / verify
   ECDSA sign / verify
   Ed25519 review from Week 5
+  Week7_Ed25519_Notes.html
+  05_Ed25519_keygen and 06_Ed25519_sign
   explain encryption versus signatures in your own words
 </pre>
 

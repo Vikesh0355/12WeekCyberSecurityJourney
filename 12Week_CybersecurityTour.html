@@ -260,12 +260,12 @@
         Weeks 1 to 5 are complete and on track. Each of those weeks also
         includes extra hands-on work and recap notes. Week 6 has classic
         Diffie-Hellman, ECDH on P-256, and X25519.
-        Week 7 has RSA signatures and ECDSA on P-256. Ed25519 review and Weeks 8 to 12 are still ahead.
+        Week 7 has RSA signatures, ECDSA on P-256, and the Ed25519 review. Weeks 8 to 12 are still ahead.
       </p>
       <p>
         Weekly CIA review:
         <a href="src/CIA_Open_Points_Review.html"><code>src/CIA_Open_Points_Review.html</code></a>
-        maps confidentiality, integrity, availability, non-repudiation, and the open points after Weeks 1-6.
+        maps confidentiality, integrity, availability, non-repudiation, and the open points after Weeks 1-7.
       </p>
       <div class="table-wrap">
         <table>
@@ -307,7 +307,7 @@
           <tr>
             <td>Week 7</td>
             <td>Digital signatures: RSA, ECDSA, EdDSA / Ed25519</td>
-            <td>In progress. RSA and ECDSA sign/verify demos started. Ed25519 review still ahead</td>
+            <td>Complete. RSA, ECDSA, and Ed25519 sign/verify demos</td>
           </tr>
           <tr>
             <td>Week 8</td>
@@ -637,7 +637,7 @@
 
       <div class="week">
         <h3>Week 7: Digital Signatures</h3>
-        <div class="status status-next">In progress</div>
+        <div class="status status-done">Complete</div>
         <p><strong>Job:</strong> Prove who signed a message, and that the message was not changed.</p>
         <p>
           This is the signature week. Encryption hides a message.
@@ -691,14 +691,17 @@
           <li><a href="src/Week7/Week7_Digital_Signature_Notes.html"><code>Week7_Digital_Signature_Notes.html</code></a> — beginner explanation of sign, verify, RSA, ECDSA, and Ed25519</li>
           <li><a href="src/Week7/Week7_PKI_Notes.html"><code>Week7_PKI_Notes.html</code></a> — beginner explanation of certificates, CAs, and trust chains</li>
         </ul>
-        <h4>Started hands-on</h4>
+        <h4>Hands-on files</h4>
         <ul>
           <li><a href="src/Week7/01_RSA_keygen.c"><code>01_RSA_keygen.c</code></a> — generate RSA-2048 for Week 7 signatures</li>
           <li><a href="src/Week7/02_RSA_sign.c"><code>02_RSA_sign.c</code></a> — SHA-256, RSA private sign, public verify, tamper reject</li>
           <li>RSA notes: <a href="src/Week7/Week7_RSA_Notes.html"><code>Week7_RSA_Notes.html</code></a></li>
-          <li><a href="src/Week7/03_ECC_keygen.c"><code>03_ECC_keygen.c</code></a> — generate P-256 for Week 7 ECDSA</li>
+          <li><a href="src/Week7/03_ECDSA_keygen.c"><code>03_ECDSA_keygen.c</code></a> — generate P-256 keys for Week 7 ECDSA</li>
           <li><a href="src/Week7/04_ECDSA_sign.c"><code>04_ECDSA_sign.c</code></a> — SHA-256, ECDSA private sign, public verify, tamper reject</li>
           <li>ECDSA notes: <a href="src/Week7/Week7_ECDSA_Notes.html"><code>Week7_ECDSA_Notes.html</code></a></li>
+          <li><a href="src/Week7/05_Ed25519_keygen.c"><code>05_Ed25519_keygen.c</code></a> — generate Ed25519 keys for the Week 7 review</li>
+          <li><a href="src/Week7/06_Ed25519_sign.c"><code>06_Ed25519_sign.c</code></a> — Ed25519 private sign, public verify, deterministic check, tamper reject</li>
+          <li>Ed25519 notes: <a href="src/Week7/Week7_Ed25519_Notes.html"><code>Week7_Ed25519_Notes.html</code></a></li>
           <li>Week 7 notes: <a href="src/Week7/Notes.txt"><code>src/Week7/Notes.txt</code></a></li>
         </ul>
         <p><strong>Outcome:</strong> Explain why signatures prove authenticity and the difference between encryption and signatures.</p>
@@ -899,7 +902,7 @@
       <p class="small-note">
         Roadmap updated after the Week 1 to Week 5 review. Weeks 1-5 are complete.
         Week 6 has classic Diffie-Hellman, ECDH on P-256, and X25519.
-        Week 7 has RSA signatures and ECDSA on P-256.
+        Week 7 has RSA signatures, ECDSA on P-256, and EdDSA / Ed25519.
       </p>
     </footer>
   </div>

@@ -98,7 +98,7 @@ footer {
 
 <header>
   <h1>Week 7 — ECDSA on P-256 explained slowly</h1>
-  <p>A beginner page for P-256 keys, ECDSA sign, verify, nonce <code>k</code>, and the Week 7 ECDSA programs</p>
+  <p>A beginner page for public-key derivation, the secret values, ECDSA sign, ECDSA verify, and the Week 7 programs</p>
 </header>
 
 <main>
@@ -114,119 +114,286 @@ footer {
   <div class="tag">wolfSSL</div>
 
   <div class="note">
-    <strong>How to use this page:</strong> Read
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Start with
     <a href="Week7_Digital_Signature_Notes.html">Week7_Digital_Signature_Notes.html</a>
-    first if you have not already. Then read
+    and
     <a href="Week7_RSA_Notes.html">Week7_RSA_Notes.html</a>
-    for the RSA hands-on step.
-    This page is the ECDSA hands-on step.
-    Week 5 used P-256 to hide a short message.
-    Week 6 used P-256 to make a shared secret.
-    Week 7 uses P-256 to prove who signed a message.
-    Ed25519 review comes after this ECDSA demo.
+    if you have not already.
+    This page explains three things slowly:
+    how the public key is derived,
+    which values stay secret,
+    and how sign and verify actually work.
+    The tiny curve is the same learning curve used in
+    <a href="../Week6/Week6_ECDH_Notes.html">Week6_ECDH_Notes.html</a>.
+    Real Week 7 code uses P-256.
+    This page is only ECDSA on P-256.
+    EdDSA / Ed25519 is a different Week 7 algorithm.
+    That review is on
+    <a href="Week7_Ed25519_Notes.html">Week7_Ed25519_Notes.html</a>.
   </div>
 
   <div class="toc">
     <strong>Contents</strong>
     <ol>
-      <li><a href="#start">Part 1 — Start from the P-256 work you already did</a></li>
-      <li><a href="#keys">Part 2 — Same P-256 keys, signature job</a></li>
-      <li><a href="#hash">Part 3 — Hash first, then sign the digest</a></li>
-      <li><a href="#sign">Part 4 — Private key signs, with nonce k</a></li>
-      <li><a href="#verify">Part 5 — Public key verifies: hash first, then signature</a></li>
-      <li><a href="#change">Part 6 — Why two ECDSA signatures of one message can look different</a></li>
-      <li><a href="#demo">Part 7 — What the Week 7 ECDSA programs do</a></li>
-      <li><a href="#api">Part 8 — APIs used by the ECDSA programs</a></li>
-      <li><a href="#compare">Part 9 — RSA signatures and ECDSA side by side</a></li>
-      <li><a href="#open">Part 10 — What ECDSA still leaves open</a></li>
-      <li><a href="#revision">Part 11 — Quick revision</a></li>
+      <li><a href="#start">Part 1 — ECDSA is a signature job, not a shared-secret job</a></li>
+      <li><a href="#families">Part 1b — ECDSA on P-256 and Ed25519 are different</a></li>
+      <li><a href="#curve">Part 2 — Curve, starting point G, and scalar multiply</a></li>
+      <li><a href="#secret">Part 3 — Which values are secret, and how they are chosen</a></li>
+      <li><a href="#pubkey">Part 4 — How the public key is derived</a></li>
+      <li><a href="#hash">Part 5 — Hash first, then sign the digest</a></li>
+      <li><a href="#sign">Part 6 — How the signature is made</a></li>
+      <li><a href="#verify">Part 7 — How verification is done: hash first, then signature</a></li>
+      <li><a href="#tiny">Part 8 — Tiny ECDSA example you can write down</a></li>
+      <li><a href="#change">Part 9 — Why two signatures of one message can look different</a></li>
+      <li><a href="#p256">Part 10 — Real ECDSA on P-256</a></li>
+      <li><a href="#demo">Part 11 — What the Week 7 ECDSA programs do</a></li>
+      <li><a href="#api">Part 12 — APIs used by the ECDSA programs</a></li>
+      <li><a href="#open">Part 13 — What ECDSA still leaves open</a></li>
+      <li><a href="#revision">Part 14 — Quick revision</a></li>
     </ol>
   </div>
 </div>
 
 <section id="start" class="card">
-<h2>Part 1 — Start from the P-256 work you already did</h2>
+<h2>Part 1 — ECDSA is a signature job, not a shared-secret job</h2>
 <p>
-P-256 is the elliptic curve you already used. Week 7 does not invent a new curve.
-It gives that curve a signature job.
+Week 5 and Week 6 already used P-256. Week 7 uses the same curve family
+for a different job.
 </p>
 
 <table>
-<tr><th>Question</th><th>Week 5 ECIES</th><th>Week 6 ECDH</th><th>Week 7 ECDSA</th></tr>
+<tr><th>Week</th><th>P-256 job</th><th>What is calculated</th></tr>
 <tr>
-<td>What is the goal?</td>
+<td>Week 5 ECIES</td>
 <td>Hide a short message</td>
-<td>Make a shared secret</td>
-<td>Prove who signed a message, and that it was not changed</td>
+<td>A shared secret, then AES keys</td>
 </tr>
 <tr>
-<td>Curve</td>
-<td>P-256</td>
-<td>P-256</td>
-<td>P-256</td>
+<td>Week 6 ECDH</td>
+<td>Agree on a secret</td>
+<td>Shared secret <code>S = dA * QB = dB * QA</code></td>
 </tr>
 <tr>
-<td>Does the message stay readable?</td>
-<td>No, after encryption</td>
-<td>Key exchange does not hide a message by itself</td>
-<td>Yes. The signature is extra bytes beside the message.</td>
-</tr>
-<tr>
-<td>Who can check the result?</td>
-<td>The private-key holder can decrypt</td>
-<td>Both sides compute the same secret</td>
-<td>Anyone with the public key can verify</td>
+<td>Week 7 ECDSA</td>
+<td>Prove who signed a message</td>
+<td>A signature pair <code>(r, s)</code>. No shared secret is made.</td>
 </tr>
 </table>
 
-<div class="note">
-  The main idea is the same as RSA signatures:
-  private key signs, public key verifies.
-  ECDSA is the P-256 way of doing that job.
+<div class="warn">
+  ECDSA does not calculate a Week 6 shared secret.
+  There is no “mix my private key with your public key” step.
+  The signer uses one private key. The verifier uses the matching public key.
+</div>
+
+<p>
+The main idea is the same as RSA signatures:
+private key signs, public key verifies.
+The message can stay readable. The signature is extra bytes beside the message.
+</p>
+</section>
+
+<section id="families" class="card">
+<h2>Part 1b — ECDSA on P-256 and Ed25519 are different</h2>
+<p>
+Week 7 has two elliptic-curve signature algorithms. Keep them apart.
+</p>
+<table>
+<tr><th>Question</th><th>ECDSA on P-256</th><th>EdDSA / Ed25519</th></tr>
+<tr>
+<td>Curve</td>
+<td>P-256, also called secp256r1</td>
+<td>Edwards curve Ed25519</td>
+</tr>
+<tr>
+<td>Week 6 partner</td>
+<td>ECDH on P-256</td>
+<td>X25519</td>
+</tr>
+<tr>
+<td>Private key</td>
+<td>Secret number <code>d</code>, 32 bytes</td>
+<td>32-byte seed, then SHA-512 and clamping</td>
+</tr>
+<tr>
+<td>Public key</td>
+<td>Point <code>Q = d * G</code></td>
+<td>Point <code>A</code>, 32 bytes</td>
+</tr>
+<tr>
+<td>Hash</td>
+<td>SHA-256 first, then sign the digest</td>
+<td>SHA-512 inside the algorithm</td>
+</tr>
+<tr>
+<td>Nonce</td>
+<td>Fresh secret <code>k</code> for each signature</td>
+<td>Made from the key and the message. Signing is deterministic.</td>
+</tr>
+<tr>
+<td>Same message twice</td>
+<td>Signature bytes can change</td>
+<td>Same signature</td>
+</tr>
+<tr>
+<td>Signature shape</td>
+<td>Pair <code>(r, s)</code>, DER, often 70 to 72 bytes</td>
+<td>64 bytes</td>
+</tr>
+<tr>
+<td>Week 7 files</td>
+<td><code>03_ECDSA_keygen.c</code> and <code>04_ECDSA_sign.c</code></td>
+<td><code>05_Ed25519_keygen.c</code> and <code>06_Ed25519_sign.c</code></td>
+</tr>
+</table>
+<div class="warn">
+  A 32-byte key size does not make these the same algorithm.
+  P-256 ECDSA keys cannot verify Ed25519 signatures.
+  Ed25519 keys cannot verify ECDSA signatures.
 </div>
 </section>
 
-<section id="keys" class="card">
-<h2>Part 2 — Same P-256 keys, signature job</h2>
-<pre>Private key d  = a secret number
-Public key  Q  = d * G     a curve point
-Generator   G  = the agreed P-256 starting point
+<section id="curve" class="card">
+<h2>Part 2 — Curve, starting point G, and scalar multiply</h2>
+<p>
+An elliptic curve used in this course is a public set of points
+<code>(x, y)</code>. Everyone already knows the curve.
+Everyone already knows one special starting point on that curve.
+That starting point is called <code>G</code>.
+</p>
+<p>
+P-256 is the real curve used by the C demo.
+Part 8 uses the tiny Week 6 curve so the points stay small enough to write down.
+</p>
+
+<h3>Scalar multiply</h3>
+<p>
+<code>d * G</code> means add <code>G</code> to itself <code>d</code> times:
+</p>
+<pre>1 * G = G
+2 * G = G + G
+3 * G = 2G + G
+4 * G = 3G + G
 </pre>
 <p>
-You do not implement the curve math in the C file.
-wolfSSL does it. You do need to remember the key roles.
+Going from a secret number to a public point is easy for a computer.
+Going from the public point back to the secret number is hard on P-256.
+That hard reverse problem is why the public key can be shared.
+</p>
+<p>
+The point-add formulas are the same ones shown in the Week 6 ECDH notes.
+This page uses the results of those adds. It does not repeat every slope calculation.
+</p>
+</section>
+
+<section id="secret" class="card">
+<h2>Part 3 — Which values are secret, and how they are chosen</h2>
+<p>
+ECDSA has two secret numbers. They are chosen. They are not derived from the message.
 </p>
 
 <table>
-<tr><th>Name</th><th>Beginner meaning</th></tr>
-<tr><td>Curve</td><td>P-256, also called secp256r1 or prime256v1.</td></tr>
-<tr><td>Private key <code>d</code></td><td>32 bytes. Only the signer may have it. Sign needs this.</td></tr>
-<tr><td>Public key <code>Q</code></td><td>A point on the curve. Anyone may have it. Verify needs this.</td></tr>
-<tr><td>Signature</td><td>A pair of numbers, written <code>(r, s)</code>. wolfSSL stores that pair in DER form.</td></tr>
-</table>
-
-<table>
-<tr><th>File</th><th>Who may have it</th><th>Week 7 job</th></tr>
+<tr><th>Value</th><th>What it is</th><th>How it is chosen</th><th>Who may see it</th></tr>
 <tr>
-<td><code>week7_ecc_public.pem</code></td>
-<td>Anyone. Verify needs this.</td>
-<td>Verify an ECDSA signature</td>
+<td>Private key <code>d</code></td>
+<td>The long-term signing secret</td>
+<td>A random number from <code>1</code> to <code>n - 1</code></td>
+<td>Only the signer</td>
 </tr>
 <tr>
-<td><code>week7_ecc_private.pem</code></td>
-<td>Only the signer. Sign needs this.</td>
-<td>Create an ECDSA signature</td>
+<td>Nonce <code>k</code></td>
+<td>A one-time secret used for one signature</td>
+<td>A fresh random number from <code>1</code> to <code>n - 1</code> for each sign</td>
+<td>Only the signer, and only during that sign</td>
+</tr>
+<tr>
+<td>Curve order <code>n</code></td>
+<td>How many times you can add <code>G</code> before returning to the start</td>
+<td>Fixed by the curve. P-256 has a public <code>n</code>.</td>
+<td>Public</td>
+</tr>
+</table>
+
+<pre>Key generation chooses:
+  d = random secret in 1 .. n-1
+
+Each signature chooses:
+  k = fresh random secret in 1 .. n-1
+</pre>
+
+<p>
+<code>03_ECDSA_keygen.c</code> asks wolfSSL to choose <code>d</code>.
+<code>04_ECDSA_sign.c</code> asks wolfSSL to choose a fresh <code>k</code>
+inside <code>wc_ecc_sign_hash()</code>.
+The C files do not invent those random numbers by hand.
+</p>
+
+<div class="warn">
+  <code>d</code> must stay secret for the life of the key.
+  <code>k</code> must stay secret and must be fresh for each signature.
+  Reusing <code>k</code>, or leaking <code>k</code>, can expose <code>d</code>.
+  Use the library API. Do not invent your own nonce code.
+</div>
+</section>
+
+<section id="pubkey" class="card">
+<h2>Part 4 — How the public key is derived</h2>
+<p>
+The public key is not a second random number.
+It is derived from the private key and the public starting point <code>G</code>.
+</p>
+<pre>1. Choose the secret private key d.
+2. Use the public starting point G.
+3. Compute the public point:
+     Q = d * G
+4. Publish Q.
+5. Keep d secret.
+</pre>
+
+<table>
+<tr><th>Name</th><th>Beginner meaning</th><th>Who may see it</th></tr>
+<tr><td>Curve</td><td>P-256, also called secp256r1 or prime256v1.</td><td>Public</td></tr>
+<tr><td><code>G</code></td><td>Public starting point.</td><td>Public</td></tr>
+<tr><td><code>n</code></td><td>Order of <code>G</code>. Secret numbers are reduced with this.</td><td>Public</td></tr>
+<tr><td>Private key <code>d</code></td><td>Secret number. 32 bytes on P-256.</td><td>Signer only</td></tr>
+<tr><td>Public key <code>Q</code></td><td>Curve point derived as <code>Q = d * G</code>.</td><td>Anyone</td></tr>
+</table>
+
+<p>
+On the tiny Week 6 curve, if the signer chooses <code>d = 3</code>:
+</p>
+<pre>Q = 3 * G
+  = (8, 8)
+</pre>
+<p>
+That is the same public-point calculation Alice used in Week 6.
+Week 6 then mixed that point into a shared secret.
+Week 7 publishes that point so other people can verify signatures.
+</p>
+
+<table>
+<tr><th>File</th><th>What it stores</th><th>Week 7 job</th></tr>
+<tr>
+<td><code>week7_ecdsa_private.pem</code></td>
+<td>The secret <code>d</code>, and usually the matching public point too</td>
+<td>Create a signature</td>
+</tr>
+<tr>
+<td><code>week7_ecdsa_public.pem</code></td>
+<td>The public point <code>Q</code></td>
+<td>Verify a signature</td>
 </tr>
 </table>
 
 <div class="note">
-  These Week 7 files are separate from the Week 5 ECC encrypt keys.
-  Same curve, new key pair, different job.
+  Anyone who sees <code>Q</code> still cannot recover <code>d</code> on P-256.
+  That is why verify can be public, while sign stays private.
 </div>
 </section>
 
 <section id="hash" class="card">
-<h2>Part 3 — Hash first, then sign the digest</h2>
+<h2>Part 5 — Hash first, then sign the digest</h2>
 <p>
 ECDSA does not sign a long message directly.
 The Week 7 demo first hashes the message with SHA-256.
@@ -235,68 +402,116 @@ The Week 7 demo first hashes the message with SHA-256.
 digest   = SHA-256(message)          32 bytes
 </pre>
 <p>
-RSA PKCS#1 v1.5 then wraps that digest in DigestInfo.
-ECDSA signs the 32-byte SHA-256 digest itself.
+The digest is then treated as a number, often called <code>z</code> or <code>e</code>.
+ECDSA signs that number.
 </p>
 <pre>RSA Week 7:     message -> SHA-256 -> DigestInfo -> sign
-ECDSA Week 7:   message -> SHA-256 -> sign the 32-byte digest
+ECDSA Week 7:   message -> SHA-256 -> number z -> sign
 </pre>
 
 <div class="note">
-  This is Week 1 coming back. If the message changes, SHA-256 changes.
-  Verify hashes the received message first. The old signature was made
-  over the old digest, so the later signature check fails.
+  This is Week 1 coming back. If the message changes, SHA-256 changes, so
+  <code>z</code> changes. Verify hashes the received message first.
+  The old signature was made over the old <code>z</code>, so the later check fails.
 </div>
 </section>
 
 <section id="sign" class="card">
-<h2>Part 4 — Private key signs, with nonce k</h2>
-<pre>1. Hash the message with SHA-256.
-2. Pick a fresh secret nonce k.
-3. Compute the curve point R = k * G.
-4. r comes from the x-coordinate of R.
-5. s is computed from digest, private key d, nonce k, and r.
-6. Signature = (r, s), stored as DER bytes.
+<h2>Part 6 — How the signature is made</h2>
+<p>
+The signer already has secret <code>d</code> and public <code>Q = d * G</code>.
+Signing uses those keys plus a fresh nonce <code>k</code>.
+</p>
+<pre>1. Hash the message:
+     z = SHA-256(message)
+
+2. Choose a fresh secret nonce k.
+
+3. Compute a one-time public point:
+     R = k * G
+   This uses the same scalar-multiply idea as Q = d * G.
+   k is secret, so R is a one-time point, not the long-term public key.
+
+4. Take r from the x-coordinate of R:
+     r = R.x  mod n
+   If r is 0, choose a new k and start again.
+
+5. Compute s from the digest, private key, nonce, and r:
+     s = inverse(k) * (z + r * d)   mod n
+   inverse(k) is the number that multiplies with k to give remainder 1, mod n.
+   If s is 0, choose a new k and start again.
+
+6. Signature = (r, s)
+   wolfSSL stores that pair as DER bytes.
 </pre>
+
+<p>
+Read step 5 slowly:
+</p>
+<ul>
+<li><code>z</code> ties the signature to this message.</li>
+<li><code>d</code> ties the signature to this private key.</li>
+<li><code>k</code> hides <code>d</code> inside <code>s</code>.</li>
+<li><code>r</code> ties the signature to the one-time point <code>R</code>.</li>
+</ul>
 <p>
 <code>wc_ecc_sign_hash()</code> does steps 2 to 6.
 The C file still hashes first, so the sign path stays visible.
+The message itself is not an input to that private-key math. Only <code>z</code> is.
 </p>
-<p>
-The message is not an input to the ECDSA private-key operation.
-Only the SHA-256 digest is. The signature is not a ciphertext of the message.
-</p>
-
-<div class="warn">
-  The nonce <code>k</code> must stay secret and must be fresh for each signature.
-  Reusing <code>k</code>, or leaking <code>k</code>, can expose the private key.
-  Use the library API. Do not invent your own nonce code.
-</div>
 </section>
 
 <section id="verify" class="card">
-<h2>Part 5 — Public key verifies: hash first, then signature</h2>
-<pre>1. Hash the received message with SHA-256.
-2. Read the signature and recover the pair (r, s).
-3. Use the public key Q, the digest from step 1, r, and s
-   to recompute a check value.
-4. Accept only if that check matches r.
+<h2>Part 7 — How verification is done: hash first, then signature</h2>
+<p>
+The verifier does not know <code>d</code> and does not know <code>k</code>.
+The verifier has the message, the signature <code>(r, s)</code>, and the public key <code>Q</code>.
+</p>
+<pre>1. Hash the received message first:
+     z = SHA-256(received message)
+
+2. Read the signature and recover (r, s).
+   Check that r and s are in 1 .. n-1.
+
+3. Compute the inverse of s:
+     w = inverse(s)  mod n
+
+4. Mix the digest and r with that inverse:
+     u1 = z * w  mod n
+     u2 = r * w  mod n
+
+5. Rebuild a check point from the public starting point and the public key:
+     P = u1 * G  +  u2 * Q
+
+6. Accept only if the x-coordinate of P matches r:
+     P.x  mod n   ==   r
+</pre>
+
+<p>
+Why this works, at beginner level:
+</p>
+<pre>The signer built s from z, d, k, and r.
+The verifier rebuilds a point that lands back on the same r
+only when:
+  the digest z is the digest that was signed,
+  the public key Q matches the private key d,
+  and (r, s) were not changed.
 </pre>
 <p>
-<code>wc_ecc_verify_hash()</code> does steps 2 to 4.
+<code>wc_ecc_verify_hash()</code> does steps 2 to 6.
 The Week 7 program hashes first, then asks wolfSSL to check this signature
 against that digest and the public key.
 </p>
 <p>
-Verify never asks: “is this signature the same as the last signature I saw?”
-Verify asks: “does this signature match this message hash and this public key?”
+Verify never asks whether this signature equals the last signature.
+Verify asks whether this signature matches this message hash and this public key.
 </p>
 
 <h3>What a failed verify means</h3>
 <ul>
-<li>The message was changed, so the digest no longer matches.</li>
-<li>The signature was changed, so (r, s) or the ECDSA check fails.</li>
-<li>A different public key was used.</li>
+<li>The message was changed, so <code>z</code> changed, so the rebuilt point no longer matches <code>r</code>.</li>
+<li>The signature was changed, so <code>(r, s)</code> or the rebuilt point fails.</li>
+<li>A different public key was used, so <code>Q</code> does not match the signer.</li>
 </ul>
 <p>
 After a successful verify, <code>04_ECDSA_sign.c</code> changes one message byte
@@ -304,59 +519,240 @@ and one signature byte, and expects both checks to reject.
 </p>
 </section>
 
-<section id="change" class="card">
-<h2>Part 6 — Why two ECDSA signatures of one message can look different</h2>
+<section id="tiny" class="card">
+<h2>Part 8 — Tiny ECDSA example you can write down</h2>
 <p>
-RSA PKCS#1 v1.5 is deterministic: the same message and key give the same signature.
-ECDSA uses a fresh nonce <code>k</code>, so the same message can produce different
-signature bytes. The receiver can still verify both.
+This example uses the same tiny curve as the Week 6 ECDH notes.
+Real ECDSA in this week uses P-256. The recipe is the same.
 </p>
-<pre>Same message M
-digest D = SHA-256(M)          stays the same
+<pre>Public curve:
+  y^2 = x^3 + x + 6    over the prime field 11
 
-Sign once:   nonce k1  ->  signature (r1, s1)
-Sign again:  nonce k2  ->  signature (r2, s2)
+Public starting point:
+  G = (2, 4)
+
+Order of G:
+  n = 13
+  That means 13 * G returns to the start.
+  Secret numbers live in 1 .. 12, and math for r, s, z uses mod 13.
+</pre>
+
+<div class="warn">
+  This tiny curve is only for learning. A field of size 11 is small enough
+  to break by trying values. Real Week 7 ECDSA uses P-256.
+</div>
+
+<h3>Tiny multiples of G</h3>
+<pre>1G  = (2, 4)
+2G  = (5, 9)
+3G  = (8, 8)
+4G  = (10, 9)
+5G  = (3, 5)
+6G  = (7, 2)
+7G  = (7, 9)
+8G  = (3, 6)
+9G  = (10, 2)
+10G = (8, 3)
+11G = (5, 2)
+12G = (2, 7)
+13G = start again
+</pre>
+
+<h3>Step 1 — Choose the secret, then derive the public key</h3>
+<pre>Private key d = 3          secret, chosen
+Public key  Q = 3 * G
+              = (8, 8)     derived, can be shared
 </pre>
 <p>
-The receiver hashes M first and gets the same D. Then the receiver checks
-the signature that actually arrived:
+The public key was not chosen separately.
+It was calculated from the secret <code>d</code> and the public point <code>G</code>.
 </p>
-<pre>received M + received (r2, s2) + public key Q
-  1. D = SHA-256(M)
-  2. recover r2 and s2 from this signature
-  3. recompute the ECDSA check from D, Q, r2, and s2
-  4. accept if that check matches r2
+
+<h3>Step 2 — Hash first</h3>
+<p>
+A real message would be hashed with SHA-256.
+For this tiny example, pretend the hash number is:
+</p>
+<pre>z = 7
+</pre>
+
+<h3>Step 3 — Sign with a fresh nonce k</h3>
+<pre>Choose nonce k = 4          secret, fresh for this signature
+
+R = k * G
+  = 4 * G
+  = (10, 9)
+
+r = R.x mod n
+  = 10 mod 13
+  = 10
+
+inverse(k) mod 13
+  = inverse(4) mod 13
+  = 10
+  because 4 * 10 = 40, and 40 mod 13 = 1
+
+s = inverse(k) * (z + r * d)  mod n
+  = 10 * (7 + 10 * 3)         mod 13
+  = 10 * (7 + 30)             mod 13
+  = 10 * 37                   mod 13
+  = 10 * 11                   mod 13
+  = 110                       mod 13
+  = 6
+
+Signature = (r, s) = (10, 6)
 </pre>
 <p>
-Signature 1 is not needed. Signature 2 can still pass, because verify tests
-this signature against this hash. A changed message changes D, so the check fails.
+The signature is two numbers. It is not a ciphertext, and it is not a shared secret.
 </p>
+
+<h3>Step 4 — Verify: hash first, then check this signature</h3>
+<pre>Received message hash:
+  z = 7                     hash first
+
+Received signature:
+  (r, s) = (10, 6)
+
+Public key:
+  Q = (8, 8)
+
+w = inverse(s) mod 13
+  = inverse(6) mod 13
+  = 11
+  because 6 * 11 = 66, and 66 mod 13 = 1
+
+u1 = z * w mod 13
+   = 7 * 11 mod 13
+   = 77 mod 13
+   = 12
+
+u2 = r * w mod 13
+   = 10 * 11 mod 13
+   = 110 mod 13
+   = 6
+
+P = u1 * G  +  u2 * Q
+  = 12 * G  +  6 * Q
+  = (2, 7)  +  6 * (8, 8)
+
+6 * Q = 6 * 3G = 18G = 5G = (3, 5)
+because 18 mod 13 = 5
+
+P = (2, 7) + (3, 5)
+  = (10, 9)
+
+P.x mod n = 10
+r         = 10
+
+10 == 10, so the signature is accepted.
+</pre>
+
+<h3>Step 5 — Change the message, then verify again</h3>
+<pre>Changed message hash:
+  z = 8
+
+Same signature (10, 6)
+Same public key Q = (8, 8)
+
+The rebuilt point becomes (5, 9).
+(5, 9).x = 5
+r         = 10
+
+5 == 10 is false, so verify rejects the changed message.
+</pre>
+
+<h3>Step 6 — Change the signature, then verify again</h3>
+<pre>Same message hash z = 7
+Changed signature (10, 5)
+Same public key Q = (8, 8)
+
+The rebuilt point becomes (8, 3).
+(8, 3).x = 8
+r         = 10
+
+8 == 10 is false, so verify rejects the changed signature.
+</pre>
 
 <div class="note">
-  RSA-PSS had the same beginner surprise: signature bytes can change, and
-  verify can still succeed. ECDSA has the same rule. Hash first. Then check
-  the signature that arrived.
+  On this tiny curve, a few unlucky changed values can accidentally still match,
+  because the numbers are tiny. That does not happen as a practical attack on P-256.
+  The lesson is the recipe: hash first, rebuild the check point, compare with r.
 </div>
 </section>
 
-<section id="demo" class="card">
-<h2>Part 7 — What the Week 7 ECDSA programs do</h2>
+<section id="change" class="card">
+<h2>Part 9 — Why two signatures of one message can look different</h2>
+<p>
+The nonce <code>k</code> is fresh each time. A new <code>k</code> makes a new
+<code>R</code>, a new <code>r</code>, and a new <code>s</code>.
+The message hash <code>z</code> can stay the same.
+</p>
+<pre>Same tiny key: d = 3, Q = (8, 8)
+Same hash:     z = 7
 
-<h3><code>03_ECC_keygen.c</code></h3>
+Sign with k = 4:
+  R = 4G = (10, 9)
+  signature = (10, 6)
+
+Sign with k = 2:
+  R = 2G = (5, 9)
+  signature = (5, 11)
+</pre>
+<p>
+Those two signatures look different. Both can still verify.
+The receiver hashes the message first, gets the same <code>z = 7</code>,
+then checks the signature that actually arrived.
+</p>
+<pre>received z = 7
+received signature (5, 11)
+public key Q = (8, 8)
+
+verify rebuilds a point whose x-coordinate matches r = 5
+so this second signature is also accepted
+</pre>
+<p>
+The first signature is not needed. Verify tests this signature against this hash.
+</p>
+</section>
+
+<section id="p256" class="card">
+<h2>Part 10 — Real ECDSA on P-256</h2>
+<p>
+The C demo uses the same recipe with real P-256 sizes.
+</p>
+<table>
+<tr><th>Item</th><th>Tiny learning example</th><th>Week 7 P-256 demo</th></tr>
+<tr><td>Private key <code>d</code></td><td><code>3</code></td><td>32-byte secret</td></tr>
+<tr><td>Public key <code>Q</code></td><td><code>(8, 8)</code></td><td>P-256 point derived as <code>d * G</code></td></tr>
+<tr><td>Hash</td><td>tiny number <code>z</code></td><td>SHA-256, 32 bytes</td></tr>
+<tr><td>Nonce <code>k</code></td><td><code>4</code>, then <code>2</code></td><td>Fresh secret chosen by wolfSSL</td></tr>
+<tr><td>Signature</td><td><code>(r, s)</code> small numbers</td><td>DER pair, often 70 to 72 bytes</td></tr>
+<tr><td>Shared secret?</td><td>None</td><td>None</td></tr>
+</table>
+<p>
+<code>03_ECDSA_keygen.c</code> chooses <code>d</code> and derives <code>Q = d * G</code>.
+<code>04_ECDSA_sign.c</code> hashes, signs, hashes again, and verifies.
+</p>
+</section>
+
+<section id="demo" class="card">
+<h2>Part 11 — What the Week 7 ECDSA programs do</h2>
+
+<h3><code>03_ECDSA_keygen.c</code></h3>
 <pre>wc_InitRng()
 wc_ecc_init()
-wc_ecc_make_key_ex()     P-256
-save week7_ecc_public.pem
-save week7_ecc_private.pem
+wc_ecc_make_key_ex()     choose secret d, derive Q = d * G on P-256
+save week7_ecdsa_public.pem
+save week7_ecdsa_private.pem
 </pre>
 
 <h3><code>04_ECDSA_sign.c</code></h3>
-<pre>load private key
-SHA-256(message)
-wc_ecc_sign_hash()
-load public key
-SHA-256(received message)
-wc_ecc_verify_hash()
+<pre>load private key d
+z = SHA-256(message)
+wc_ecc_sign_hash()       choose fresh k, compute (r, s)
+load public key Q
+z = SHA-256(received message)
+wc_ecc_verify_hash()     rebuild check point, compare with r
 change one message byte and verify again
 change one signature byte and verify again
 </pre>
@@ -366,7 +762,7 @@ Build and run:
 </p>
 <pre>cd src/Week7
 make
-./03_ECC_keygen
+./03_ECDSA_keygen
 ./04_ECDSA_sign
 </pre>
 <p>
@@ -376,16 +772,16 @@ The RSA demos stay available as <code>./01_RSA_keygen</code> and
 </section>
 
 <section id="api" class="card">
-<h2>Part 8 — APIs used by the ECDSA programs</h2>
+<h2>Part 12 — APIs used by the ECDSA programs</h2>
 <table>
 <tr><th>API</th><th>Beginner meaning</th><th>Success</th></tr>
-<tr><td><code>wc_ecc_make_key_ex()</code></td><td>Create the P-256 key pair.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_make_key_ex()</code></td><td>Choose secret <code>d</code> and derive public <code>Q = d * G</code>.</td><td>0</td></tr>
 <tr><td><code>wc_ecc_size()</code></td><td>Return the key size in bytes. P-256 returns 32.</td><td>32</td></tr>
-<tr><td><code>wc_Sha256Hash()</code></td><td>Hash the message to 32 bytes.</td><td>0</td></tr>
+<tr><td><code>wc_Sha256Hash()</code></td><td>Hash the message to 32 bytes. That digest becomes <code>z</code>.</td><td>0</td></tr>
 <tr><td><code>wc_ecc_sig_size()</code></td><td>Return the maximum DER signature size.</td><td>positive length, often 72 for P-256</td></tr>
-<tr><td><code>wc_ecc_sign_hash()</code></td><td>Sign the SHA-256 digest with the private key. wolfSSL writes a DER <code>(r, s)</code> signature.</td><td>0, and the actual signature length is written back</td></tr>
-<tr><td><code>wc_ecc_verify_hash()</code></td><td>Hash was computed first. This checks the signature with the public key.</td><td>0, and result 1 means accepted</td></tr>
-<tr><td><code>wc_ecc_set_rng()</code></td><td>Attach the RNG used for ECC timing resistance.</td><td>0</td></tr>
+<tr><td><code>wc_ecc_sign_hash()</code></td><td>Choose fresh <code>k</code> and compute signature <code>(r, s)</code>.</td><td>0, and the actual signature length is written back</td></tr>
+<tr><td><code>wc_ecc_verify_hash()</code></td><td>Hash was computed first. This rebuilds the check with <code>Q</code>, <code>r</code>, and <code>s</code>.</td><td>0, and result 1 means accepted</td></tr>
+<tr><td><code>wc_ecc_set_rng()</code></td><td>Attach the RNG used for the nonce and ECC timing resistance.</td><td>0</td></tr>
 </table>
 
 <div class="note">
@@ -398,55 +794,8 @@ The RSA demos stay available as <code>./01_RSA_keygen</code> and
 </div>
 </section>
 
-<section id="compare" class="card">
-<h2>Part 9 — RSA signatures and ECDSA side by side</h2>
-<table>
-<tr><th>Point</th><th>Week 7 RSA</th><th>Week 7 ECDSA</th></tr>
-<tr>
-<td>Keys</td>
-<td>RSA-2048, <code>(n, e)</code> and <code>d</code></td>
-<td>P-256, public point <code>Q</code> and private number <code>d</code></td>
-</tr>
-<tr>
-<td>Hash first</td>
-<td>SHA-256</td>
-<td>SHA-256</td>
-</tr>
-<tr>
-<td>What is signed</td>
-<td>DigestInfo</td>
-<td>The 32-byte digest</td>
-</tr>
-<tr>
-<td>Private key job</td>
-<td>Sign</td>
-<td>Sign</td>
-</tr>
-<tr>
-<td>Public key job</td>
-<td>Verify</td>
-<td>Verify</td>
-</tr>
-<tr>
-<td>Signature shape</td>
-<td>256-byte RSA block</td>
-<td>Pair <code>(r, s)</code> in DER, often around 70 to 72 bytes</td>
-</tr>
-<tr>
-<td>Same message twice</td>
-<td>PKCS#1 v1.5 gives the same signature</td>
-<td>Fresh nonce <code>k</code>, so the signature bytes can change</td>
-</tr>
-<tr>
-<td>Message readable?</td>
-<td>Yes</td>
-<td>Yes</td>
-</tr>
-</table>
-</section>
-
 <section id="open" class="card">
-<h2>Part 10 — What ECDSA still leaves open</h2>
+<h2>Part 13 — What ECDSA still leaves open</h2>
 <p>
 A valid ECDSA signature proves that the matching P-256 private key signed these bytes.
 It does not, by itself, prove whose public key this is.
@@ -460,14 +809,35 @@ Verify does not answer:
 <p>
 That leftover question is PKI, on
 <a href="Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
-Week 7 still has the Ed25519 review after this ECDSA demo.
+The separate EdDSA / Ed25519 review is on
+<a href="Week7_Ed25519_Notes.html">Week7_Ed25519_Notes.html</a>.
 </p>
 </section>
 
 <section id="revision" class="card">
-<h2>Part 11 — Quick revision</h2>
+<h2>Part 14 — Quick revision</h2>
 <table>
 <tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>How is the public key derived?</td>
+<td>Choose secret <code>d</code>, then compute <code>Q = d * G</code>.</td>
+</tr>
+<tr>
+<td>Which values stay secret?</td>
+<td>Private key <code>d</code>, and the fresh nonce <code>k</code> for each signature.</td>
+</tr>
+<tr>
+<td>Does ECDSA calculate a shared secret?</td>
+<td>No. That was the Week 6 ECDH job. ECDSA calculates a signature <code>(r, s)</code>.</td>
+</tr>
+<tr>
+<td>How is the signature made?</td>
+<td>Hash first, choose <code>k</code>, compute <code>R = k * G</code>, take <code>r</code> from <code>R.x</code>, then compute <code>s</code> from <code>z</code>, <code>d</code>, <code>k</code>, and <code>r</code>.</td>
+</tr>
+<tr>
+<td>How is verification done?</td>
+<td>Hash the received message first, then rebuild point <code>P</code> from <code>z</code>, <code>Q</code>, <code>r</code>, and <code>s</code>, and accept only if <code>P.x</code> matches <code>r</code>.</td>
+</tr>
 <tr>
 <td>Which ECDSA key signs?</td>
 <td>The P-256 private key.</td>
@@ -475,18 +845,6 @@ Week 7 still has the Ed25519 review after this ECDSA demo.
 <tr>
 <td>Which ECDSA key verifies?</td>
 <td>The P-256 public key.</td>
-</tr>
-<tr>
-<td>Does an ECDSA signature hide the message?</td>
-<td>No. Hiding was the Week 5 ECIES job.</td>
-</tr>
-<tr>
-<td>Why hash first?</td>
-<td>ECDSA signs the short SHA-256 digest of the message.</td>
-</tr>
-<tr>
-<td>What does the signature contain?</td>
-<td>A pair <code>(r, s)</code>, stored as DER in this demo.</td>
 </tr>
 <tr>
 <td>Why can two signatures of one message look different?</td>
@@ -504,9 +862,9 @@ Week 7 still has the Ed25519 review after this ECDSA demo.
 
 <div class="note">
   <strong>Study sequence:</strong>
-  generate P-256 → private key stays secret → hash the message →
-  private sign with fresh k → hash the received message first →
-  public verify this signature → reject any change →
+  choose secret d → derive public Q = d * G → hash the message →
+  choose fresh k → sign (r, s) → hash the received message first →
+  rebuild the check point with Q → accept only if it matches r →
   still ask whose public key this is.
 </div>
 </section>
@@ -514,7 +872,7 @@ Week 7 still has the Ed25519 review after this ECDSA demo.
 </main>
 
 <footer>
-Week 7 ECDSA Notes • Beginner explanation of P-256 sign and verify
+Week 7 ECDSA Notes • Public key derivation, secret values, sign, and verify
 </footer>
 
 </body>

@@ -12,13 +12,22 @@ A signature does not hide the message. The message can stay readable.
 
 Week 7 starts with RSA signatures.
 ECDSA on P-256 is the next hands-on step.
-Ed25519 is reviewed after that, from the Week 5 preview.
+EdDSA / Ed25519 is a different algorithm and is reviewed after that,
+from the Week 5 preview.
+
+Keep these two apart:
+- ECDSA on P-256 uses curve P-256, SHA-256, nonce k, and signature (r, s)
+- Ed25519 uses the Ed25519 curve, SHA-512, deterministic signing, and a 64-byte signature
+A 32-byte key size does not make them the same.
 
 Week 5 RSA used the public key to encrypt and the private key to decrypt.
 Week 7 RSA uses the private key to sign and the public key to verify.
 
 Week 5 P-256 hid a short message. Week 6 P-256 made a shared secret.
 Week 7 P-256 signs with the private key and verifies with the public key.
+
+Week 5 previewed Ed25519. Week 6 used X25519 for key exchange.
+Week 7 reviews Ed25519 as the third signature family.
 
 Pre-study pages
 ---------------
@@ -34,27 +43,36 @@ Topics
 - Difference between RSA encrypt and RSA sign
 - ECDSA on P-256
 - ECDSA nonce k
+- EdDSA / Ed25519
+- Deterministic Ed25519 signing
 - Tamper reject for a changed message or signature
 - Non-repudiation, at beginner level
 - Why a valid signature still needs a trusted public key
 
 Hands-on files
 --------------
-01_RSA_keygen.c    Generate RSA-2048 and save week7_rsa_public.pem
-                   and week7_rsa_private.pem
-02_RSA_sign.c      Load those files, sign with the private key,
-                   verify with the public key, then reject a changed
-                   message and a changed signature
-03_ECC_keygen.c    Generate P-256 and save week7_ecc_public.pem
-                   and week7_ecc_private.pem
-04_ECDSA_sign.c    Load those files, hash with SHA-256, sign with
-                   the private key, verify with the public key, then
-                   reject a changed message and a changed signature
+01_RSA_keygen.c      Generate RSA-2048 and save week7_rsa_public.pem
+                     and week7_rsa_private.pem
+02_RSA_sign.c        Load those files, sign with the private key,
+                     verify with the public key, then reject a changed
+                     message and a changed signature
+03_ECDSA_keygen.c    Generate P-256 ECDSA keys and save
+                     week7_ecdsa_public.pem and week7_ecdsa_private.pem
+04_ECDSA_sign.c      Load those files, hash with SHA-256, sign with
+                     the private key, verify with the public key, then
+                     reject a changed message and a changed signature
+05_Ed25519_keygen.c  Generate Ed25519 keys and save
+                     week7_ed25519_public.pem and week7_ed25519_private.pem
+06_Ed25519_sign.c    Load those files, sign with the private key,
+                     sign the same message again, verify with the
+                     public key, then reject a changed message and a
+                     changed signature
 
 Recap pages
 -----------
 Week7_RSA_Notes.html       Beginner RSA signature explanation
 Week7_ECDSA_Notes.html     Beginner ECDSA P-256 explanation
+Week7_Ed25519_Notes.html   Beginner EdDSA / Ed25519 explanation
 
 Build
 -----
@@ -63,8 +81,10 @@ make
 make clean
 ./01_RSA_keygen
 ./02_RSA_sign
-./03_ECC_keygen
+./03_ECDSA_keygen
 ./04_ECDSA_sign
+./05_Ed25519_keygen
+./06_Ed25519_sign
 
 RSA signatures in this demo
 ---------------------------
@@ -127,6 +147,39 @@ received signature
 A changed message changes the digest, so verify fails.
 A changed signature fails the ECDSA check.
 
+EdDSA / Ed25519 in this demo
+----------------------------
+- Curve: Ed25519
+- Private key: 32-byte seed
+- Public key: 32-byte point A
+- Hash: SHA-512, inside the Ed25519 APIs
+- The C program signs the message itself. It does not call SHA-256 first.
+- Signature size: 64 bytes
+- Private key signs. Public key verifies.
+- Signing is deterministic. The same private key and the same message
+  produce the same 64-byte signature.
+- After the key pair exists, sign and verify do not need an RNG.
+  Key generation still needs random bytes.
+- Verify still receives the message, then checks the signature that arrived.
+- The message stays readable.
+- These keys are not P-256 ECDSA keys.
+
+Ed25519 sign flow
+-----------------
+message
+  -> wc_ed25519_sign_msg() with the private key
+  -> 64-byte signature
+
+Ed25519 verify flow
+-------------------
+received message
+received signature
+  -> wc_ed25519_verify_msg() with the public key
+  -> accepted only if result is 1
+
+A changed message changes the internal hash, so verify fails.
+A changed signature fails the Ed25519 check.
+
 wolfSSL APIs
 ------------
 RSA:
@@ -148,22 +201,38 @@ wc_Sha256Hash()
 wc_ecc_sig_size(), wc_ecc_sign_hash(), wc_ecc_verify_hash()
 wc_ecc_free()
 
+Ed25519:
+wc_InitRng(), wc_FreeRng()
+wc_ed25519_init(), wc_ed25519_make_key(), wc_ed25519_size()
+wc_Ed25519PublicKeyToDer(), wc_Ed25519KeyToDer()
+wc_Ed25519PublicKeyDecode(), wc_Ed25519PrivateKeyDecode()
+wc_ed25519_sign_msg(), wc_ed25519_verify_msg(), wc_ed25519_sig_size()
+wc_ed25519_free()
+
 Key reminders
 -------------
 - Private key signs. Public key verifies.
 - RSA encrypt padding and RSA signature padding are different.
-- Hash first. RSA and ECDSA do not sign a long file directly.
+- Hash first. RSA and ECDSA hash with SHA-256 in the C program.
+  Ed25519 hashes with SHA-512 inside the sign and verify APIs.
 - Verify hashes the received message first, then checks the signature.
 - ECDSA nonce k must stay secret and must not be reused.
+- Ed25519 signing is deterministic and does not use a fresh ECDSA-style nonce.
 - Anyone with the public key can verify.
 - Only the private-key holder can create a valid signature.
 - A valid signature does not by itself prove whose public key this is.
   That binding is Week 8 PKI.
 - Run 01_RSA_keygen first so the Week 7 RSA PEM files exist.
-- Run 03_ECC_keygen first so the Week 7 ECC PEM files exist.
+- Run 03_ECDSA_keygen first so the Week 7 ECDSA PEM files exist.
+- Run 05_Ed25519_keygen first so the Week 7 Ed25519 PEM files exist.
+- ECDSA P-256 keys are not Ed25519 keys.
 - This wolfSSL build needs --enable-keygen for wc_MakeRsaKey().
+- This wolfSSL build needs --enable-ed25519 for the Ed25519 APIs.
 - Compile with GNU C11 so the WC_RNG object matches the wolfSSL library.
 
-Still ahead in Week 7
----------------------
-Ed25519 review from Week 5
+Week 7 signature families
+-------------------------
+RSA, ECDSA, and Ed25519 all sign and verify.
+Their keys, hashes, and signature sizes differ.
+The leftover question for all three is whose public key this is.
+Week 8 PKI answers that question.
