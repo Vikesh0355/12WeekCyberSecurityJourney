@@ -1,0 +1,18 @@
+# Week 8 lab root CA.
+# This file only sets names and CA flags. It does not contain a private key.
+
+[req]
+distinguished_name = dn
+x509_extensions = v3_ca
+prompt = no
+default_md = sha256
+
+[dn]
+C = XX
+O = Week8 Lab
+CN = Week8 Lab Root CA
+
+[v3_ca]
+basicConstraints = critical, CA:TRUE, pathlen:1
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash

@@ -1,0 +1,246 @@
+Week 8 - Certificates and PKI
+=============================
+
+Focus
+-----
+Week 8 binds a public key to an identity, then trusts that
+binding through a certificate chain.
+
+Week 7 proved that a private key signed some bytes.
+Week 7 still left this question open:
+
+  whose public key is this?
+
+PKI answers that question.
+A certificate is a signed public statement:
+this public key belongs to this name, for this time, for these uses.
+
+Pre-study page
+--------------
+../Week7/Week7_PKI_Notes.html
+
+Theory page
+-----------
+Week8_PKI_Notes.html
+  Full beginner theory, live google.com chain, Windows trust store,
+  CA maintenance, revocation, and the Week 8 questions.
+
+Topics
+------
+- X.509 certificates
+- Certificate chain
+- Root CA
+- Intermediate CA
+- Leaf certificate
+- CSR
+- Trust store
+- Why the server sends the intermediate
+- Why a browser does not keep one root per website
+- How chain signatures are verified
+- How HTTPS uses certificates, then session keys
+- Who maintains public CAs and root trust stores
+- How roots arrive with OS / browser updates
+- How intermediates usually arrive from the website
+- Expired versus revoked certificates
+- CRL, OCSP, and OCSP stapling
+
+Keep these three certificates apart
+-----------------------------------
+Root CA
+  self-signed
+  lives in the trust store
+  private key kept as offline as possible
+
+Intermediate CA
+  CA:TRUE
+  signed by the root, or by a higher intermediate
+  used day to day to issue website certificates
+
+Leaf certificate
+  CA:FALSE
+  the website certificate
+  contains the website public key
+
+One sentence each
+-----------------
+Leaf:         this public key belongs to this website.
+Intermediate: this CA may sign website certificates, and the root vouches for it.
+Root:         this is why the signer can be trusted at all.
+
+CSR flow
+--------
+1. Generate a key pair
+2. Create a CSR: public key + requested name
+3. Sign the CSR with the matching private key
+4. Send the CSR to a CA
+5. CA checks the CSR signature and the right to the name
+6. CA issues a certificate signed by the CA
+
+Chain check
+-----------
+Server sends:
+  leaf certificate
+  intermediate CA certificate
+
+Client already has:
+  trusted root CA certificates
+
+Client checks:
+  dates
+  DNS name in SAN
+  leaf signature with intermediate public key
+  intermediate is allowed to be a CA
+  intermediate signature with root public key
+  root is in the local trust store
+  revocation, if that check is required
+
+Names must line up:
+  leaf issuer         == intermediate subject
+  intermediate issuer == root subject
+
+Keep these two jobs apart
+-------------------------
+Chain signatures:
+  CA public keys prove a trusted CA issued this certificate
+
+TLS server proof:
+  leaf public key proves the server holds the website private key
+
+Later HTTPS data:
+  TLS session keys hide and authenticate the actual web traffic
+
+CA private keys were used when the certificates were issued.
+During a visit, the browser uses CA public keys to check signatures.
+
+Trust store reminders
+---------------------
+- A browser keeps roots for CAs, not for websites.
+- Thousands of websites share a much smaller set of roots.
+- Chrome loads trusted roots when it starts.
+- It does not download a root from each website at visit time.
+- Windows roots: certmgr.msc -> Trusted Root Certification Authorities
+- Computer-wide Windows roots: certlm.msc
+- A new business domain does not add a new laptop root.
+  Get a certificate from a public CA that already chains to a trusted root.
+
+Who maintains what
+------------------
+Public CA companies:
+  run the CA systems and issue website certificates
+  examples: Let's Encrypt / ISRG, DigiCert, Sectigo,
+            Google Trust Services, GlobalSign
+
+Browser and OS vendors:
+  decide which roots a laptop trusts
+  Microsoft Trusted Root Program
+  Chrome Root Program
+  Mozilla Root Store
+  Apple Root Program
+
+CA/Browser Forum:
+  shared rules that public CAs and browsers follow
+
+How certificates arrive
+-----------------------
+Root:          already in the trust store; updated by OS or browser
+Intermediate:  sent by the website, or fetched with AIA if missing
+Leaf:          sent by the website
+
+Outdated and revoked
+--------------------
+Expired  = the printed end date passed
+Revoked  = the CA cancelled trust early
+
+Revocation methods:
+  CRL
+  OCSP
+  OCSP stapling
+
+A stolen private key needs revocation even if the dates still look valid.
+If a root is compromised, vendors can remove that root in an update.
+
+Live google.com chain seen on this machine
+------------------------------------------
+leaf:         CN = www.google.com
+              issuer WR2
+              SAN DNS:www.google.com
+              30 Nov 2026 to 22 Feb 2027
+intermediate: WR2, issuer GTS Root R1
+next CA:      GTS Root R1, issuer GlobalSign Root CA
+verify:       0 (ok)
+
+Safe inspect commands
+---------------------
+openssl x509 -in cert.pem -noout -text
+
+openssl s_client -connect example.com:443 -servername example.com </dev/null
+
+openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+
+Hands-on
+--------
+Generate and inspect are ready.
+Chain verify is still ahead.
+
+Lab files:
+  01_generate_certs.sh
+  02_inspect_certs.sh
+  Makefile
+  conf/*.cnf
+  Week8_Generate_Inspect_Notes.html
+
+Build and run:
+  cd src/Week8
+  make
+  make clean
+
+The lab uses a private Week 8 CA, not a public CA:
+  1. Create a lab root CA
+  2. Create a lab intermediate CA, signed by the root
+  3. Create a lab leaf for www.week8.lab
+  4. Inspect each certificate
+  5. Later: verify the chain: leaf -> intermediate -> root
+
+What generate writes in lab/
+----------------------------
+root.key / root.crt
+intermediate.key / intermediate.csr / intermediate.crt
+leaf.key / leaf.csr / leaf.crt
+fullchain.crt = leaf.crt + intermediate.crt
+
+Keep lab/*.key secret.
+
+What inspect should show
+------------------------
+root:
+  subject = issuer = Week8 Lab Root CA
+  CA:TRUE, pathlen:1
+
+intermediate:
+  subject = Week8 Lab Intermediate CA
+  issuer  = Week8 Lab Root CA
+  CA:TRUE, pathlen:0
+
+leaf:
+  subject = www.week8.lab
+  issuer  = Week8 Lab Intermediate CA
+  CA:FALSE
+  SAN DNS:www.week8.lab, DNS:week8.lab
+
+Each certificate public key must match its private key file.
+Country names must be two letters. This lab uses C = XX.
+
+Key reminders
+-------------
+- A certificate contains the public key. It does not contain the private key.
+- SAN is the website name check that matters.
+- A leaf should have CA:FALSE. An intermediate should have CA:TRUE.
+- Trust starts at a root already in the trust store.
+- The server usually sends leaf + intermediate. It does not send the private key.
+- Encryption without identity still lets a middle person sit in the path.
+- The padlock means the named server was authenticated and the connection is protected.
+  It does not mean the website content is honest.
+- Keep private keys out of notes, chat, and git.
+- OpenSSL on this machine: OpenSSL 3.0.13
+- TLS in Weeks 9 and 10 uses certificates and signatures together.

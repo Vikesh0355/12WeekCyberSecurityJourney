@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 8 - Generate and Inspect Certificates</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 8 — Generate and inspect certificates</h1>
+  <p>A beginner lab page for OpenSSL certificate generation, config files, commands, and inspect</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 8</div>
+  <div class="tag">OpenSSL</div>
+  <div class="tag">Generate</div>
+  <div class="tag">Config</div>
+  <div class="tag">Inspect</div>
+  <div class="tag">Lab CA</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read
+    <a href="Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>
+    first. That page is the theory. This page is the first hands-on:
+    generate certificates with OpenSSL, then inspect them.
+    The generate script is
+    <a href="01_generate_certs.sh">01_generate_certs.sh</a>.
+    The config files are in <code>conf/</code>.
+    Chain verify comes after this.
+    This lab uses a private Week 8 CA. It does not use a public internet CA.
+    OpenSSL is the command-line tool used here. wolfSSL is a different library.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — What this practical session does</a></li>
+      <li><a href="#files">Part 2 — Files in this lab</a></li>
+      <li><a href="#run">Part 3 — How to run generate and inspect</a></li>
+      <li><a href="#tools">Part 4 — OpenSSL tools used to generate certificates</a></li>
+      <li><a href="#config">Part 5 — OpenSSL config files</a></li>
+      <li><a href="#commands">Part 6 — OpenSSL generate commands, flag by flag</a></li>
+      <li><a href="#generate">Part 7 — Full generate flow</a></li>
+      <li><a href="#inspect">Part 8 — How to inspect a certificate</a></li>
+      <li><a href="#seen">Part 9 — What this machine printed</a></li>
+      <li><a href="#look">Part 10 — What to look for in the inspect output</a></li>
+      <li><a href="#next">Part 11 — What is still left</a></li>
+      <li><a href="#revision">Part 12 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — What this practical session does</h2>
+<p>
+The Week 8 roadmap asks for three OpenSSL jobs:
+</p>
+<ol>
+<li>Generate a certificate</li>
+<li>Inspect a certificate</li>
+<li>Verify a certificate chain</li>
+</ol>
+<p>
+This session does the first two.
+The lab builds the same three-level shape as the theory page:
+</p>
+<pre>Week8 Lab Root CA
+  self-signed
+  CA:TRUE
+
+        signs
+
+Week8 Lab Intermediate CA
+  CA:TRUE
+
+        signs
+
+www.week8.lab
+  leaf certificate
+  CA:FALSE
+  SAN DNS:www.week8.lab
+</pre>
+<p>
+A public browser will not trust this lab CA, because the root is not in
+the public trust store. That is expected. The lab is for reading files
+and later verifying a chain with your own root.
+</p>
+</section>
+
+<section id="files" class="card">
+<h2>Part 2 — Files in this lab</h2>
+<table>
+<tr><th>File</th><th>Job</th></tr>
+<tr>
+<td><code>01_generate_certs.sh</code></td>
+<td>Create the lab keys, CSRs, certificates, and <code>fullchain.crt</code>.</td>
+</tr>
+<tr>
+<td><code>02_inspect_certs.sh</code></td>
+<td>Read those files and print subject, issuer, dates, CA flags, SAN, and key match.</td>
+</tr>
+<tr>
+<td><code>conf/root.cnf</code></td>
+<td>Root CA name and CA extensions.</td>
+</tr>
+<tr>
+<td><code>conf/intermediate_req.cnf</code></td>
+<td>Intermediate CSR name.</td>
+</tr>
+<tr>
+<td><code>conf/intermediate_ext.cnf</code></td>
+<td>Intermediate CA extensions written when the root signs the CSR.</td>
+</tr>
+<tr>
+<td><code>conf/leaf_req.cnf</code></td>
+<td>Leaf CSR name.</td>
+</tr>
+<tr>
+<td><code>conf/leaf_ext.cnf</code></td>
+<td>Leaf extensions: CA:FALSE, TLS server use, and SAN.</td>
+</tr>
+<tr>
+<td><code>lab/*.key</code></td>
+<td>Private keys. Keep them secret.</td>
+</tr>
+<tr>
+<td><code>lab/*.csr</code></td>
+<td>Certificate signing requests. Public. They prove the requester holds the matching private key.</td>
+</tr>
+<tr>
+<td><code>lab/*.crt</code></td>
+<td>Certificates. Public.</td>
+</tr>
+<tr>
+<td><code>lab/*.srl</code></td>
+<td>Serial-number files created by <code>-CAcreateserial</code>.</td>
+</tr>
+<tr>
+<td><code>lab/fullchain.crt</code></td>
+<td>Leaf certificate followed by the intermediate certificate. This is what a server would send.</td>
+</tr>
+</table>
+<div class="warn">
+  Do not print, paste, or commit the <code>.key</code> files.
+  A certificate contains the public key. The private key stays in the <code>.key</code> file.
+  Config files contain names and flags only. They do not contain private keys.
+</div>
+</section>
+
+<section id="run" class="card">
+<h2>Part 3 — How to run generate and inspect</h2>
+<pre>cd src/Week8
+make
+</pre>
+<p>
+<code>make</code> runs generate, then inspect.
+You can also run the two scripts separately:
+</p>
+<pre>./01_generate_certs.sh
+./02_inspect_certs.sh
+</pre>
+<p>
+<code>make clean</code> deletes the <code>lab/</code> directory.
+OpenSSL on this machine is OpenSSL 3.0.13.
+Check the version with:
+</p>
+<pre>openssl version
+</pre>
+</section>
+
+<section id="tools" class="card">
+<h2>Part 4 — OpenSSL tools used to generate certificates</h2>
+<p>
+OpenSSL is one program with many subcommands. This lab uses four of them
+to generate files.
+</p>
+<table>
+<tr><th>Command</th><th>Job in this lab</th></tr>
+<tr>
+<td><code>openssl req</code></td>
+<td>Create a CSR, or create a self-signed certificate when <code>-x509</code> is used.</td>
+</tr>
+<tr>
+<td><code>openssl genrsa</code></td>
+<td>Create an RSA private key.</td>
+</tr>
+<tr>
+<td><code>openssl x509 -req</code></td>
+<td>Turn a CSR into a signed certificate. The CA private key signs it.</td>
+</tr>
+<tr>
+<td><code>cat</code></td>
+<td>Join leaf and intermediate into <code>fullchain.crt</code>.</td>
+</tr>
+</table>
+<p>
+Inspect later uses other OpenSSL commands, such as <code>openssl x509 -in cert.crt -noout -text</code>.
+Those commands only read files.
+</p>
+<div class="note">
+  A CSR is a request. A certificate is the signed result.
+  The website or intermediate creates the CSR.
+  The CA signs the certificate.
+</div>
+</section>
+
+<section id="config" class="card">
+<h2>Part 5 — OpenSSL config files</h2>
+<p>
+A config file tells OpenSSL the names and extensions to write.
+<code>prompt = no</code> means OpenSSL does not stop and ask questions.
+<code>C = XX</code> is a two-letter country code. X.509 requires two letters.
+</p>
+
+<h3>conf/root.cnf — self-signed root</h3>
+<pre># Week 8 lab root CA.
+# This file only sets names and CA flags. It does not contain a private key.
+
+[req]
+distinguished_name = dn
+x509_extensions = v3_ca
+prompt = no
+default_md = sha256
+
+[dn]
+C = XX
+O = Week8 Lab
+CN = Week8 Lab Root CA
+
+[v3_ca]
+basicConstraints = critical, CA:TRUE, pathlen:1
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+</pre>
+<table>
+<tr><th>Config line</th><th>Beginner meaning</th></tr>
+<tr>
+<td><code>[req]</code></td>
+<td>Settings for <code>openssl req</code>.</td>
+</tr>
+<tr>
+<td><code>distinguished_name = dn</code></td>
+<td>The subject name comes from the <code>[dn]</code> section.</td>
+</tr>
+<tr>
+<td><code>x509_extensions = v3_ca</code></td>
+<td>When making a certificate, add the extensions in <code>[v3_ca]</code>.</td>
+</tr>
+<tr>
+<td><code>prompt = no</code></td>
+<td>Do not ask for country, name, and so on. Use the config values.</td>
+</tr>
+<tr>
+<td><code>default_md = sha256</code></td>
+<td>Hash with SHA-256 before signing.</td>
+</tr>
+<tr>
+<td><code>CN = Week8 Lab Root CA</code></td>
+<td>The root CA name.</td>
+</tr>
+<tr>
+<td><code>CA:TRUE, pathlen:1</code></td>
+<td>This certificate may act as a CA. It may sign one more CA level below it.</td>
+</tr>
+<tr>
+<td><code>keyCertSign, cRLSign</code></td>
+<td>The root key may sign certificates and revocation lists.</td>
+</tr>
+</table>
+
+<h3>conf/intermediate_req.cnf — intermediate CSR</h3>
+<pre># CSR request for the Week 8 lab intermediate CA.
+
+[req]
+distinguished_name = dn
+prompt = no
+default_md = sha256
+
+[dn]
+C = XX
+O = Week8 Lab
+CN = Week8 Lab Intermediate CA
+</pre>
+<p>
+This file is only for the CSR. It asks for the name
+<code>Week8 Lab Intermediate CA</code>.
+The CA extensions are not in the CSR file. They are added later, when the
+root signs the certificate.
+</p>
+
+<h3>conf/intermediate_ext.cnf — intermediate certificate extensions</h3>
+<pre># Extensions written into the intermediate CA certificate.
+# CA:TRUE means this certificate may sign other certificates.
+
+[v3_intermediate]
+basicConstraints = critical, CA:TRUE, pathlen:0
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+</pre>
+<table>
+<tr><th>Config line</th><th>Beginner meaning</th></tr>
+<tr>
+<td><code>CA:TRUE, pathlen:0</code></td>
+<td>This is a CA, but it may sign leaves only. It may not create another CA below itself.</td>
+</tr>
+<tr>
+<td><code>authorityKeyIdentifier</code></td>
+<td>Points back to the issuer key, here the root.</td>
+</tr>
+</table>
+
+<h3>conf/leaf_req.cnf — website CSR</h3>
+<pre># CSR request for the Week 8 lab website certificate.
+
+[req]
+distinguished_name = dn
+prompt = no
+default_md = sha256
+
+[dn]
+C = XX
+O = Week8 Lab
+CN = www.week8.lab
+</pre>
+<p>
+The leaf CSR asks for the website name <code>www.week8.lab</code>.
+</p>
+
+<h3>conf/leaf_ext.cnf — leaf certificate extensions</h3>
+<pre># Extensions written into the leaf certificate.
+# CA:FALSE means this certificate must not sign other certificates.
+# SAN is the DNS name a browser would check.
+
+[v3_leaf]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+
+[alt_names]
+DNS.1 = www.week8.lab
+DNS.2 = week8.lab
+</pre>
+<table>
+<tr><th>Config line</th><th>Beginner meaning</th></tr>
+<tr>
+<td><code>CA:FALSE</code></td>
+<td>This is a leaf. It must not sign other certificates.</td>
+</tr>
+<tr>
+<td><code>digitalSignature, keyEncipherment</code></td>
+<td>The website key may sign handshake data and, for older RSA TLS, help with key transport.</td>
+</tr>
+<tr>
+<td><code>serverAuth</code></td>
+<td>The certificate may be used as a TLS server certificate.</td>
+</tr>
+<tr>
+<td><code>DNS.1 = www.week8.lab</code></td>
+<td>SAN name. A browser compares the visited name with SAN.</td>
+</tr>
+<tr>
+<td><code>DNS.2 = week8.lab</code></td>
+<td>A second allowed DNS name on the same leaf.</td>
+</tr>
+</table>
+<div class="note">
+  For websites, SAN is the name check that matters.
+  If you later visit <code>www.week8.lab</code>, that name must appear in SAN.
+</div>
+</section>
+
+<section id="commands" class="card">
+<h2>Part 6 — OpenSSL generate commands, flag by flag</h2>
+<p>
+These are the same commands used by
+<a href="01_generate_certs.sh">01_generate_certs.sh</a>.
+Run them from <code>src/Week8</code> after <code>mkdir -p lab</code>.
+</p>
+
+<h3>1. Create the self-signed root certificate</h3>
+<pre>openssl req -x509 -newkey rsa:2048 -nodes \
+  -keyout lab/root.key \
+  -out lab/root.crt \
+  -days 3650 \
+  -sha256 \
+  -config conf/root.cnf
+</pre>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>openssl req</code></td><td>Certificate-request tool. With <code>-x509</code> it writes a certificate.</td></tr>
+<tr><td><code>-x509</code></td><td>Make a self-signed certificate now, not only a CSR.</td></tr>
+<tr><td><code>-newkey rsa:2048</code></td><td>Generate a new RSA-2048 key pair.</td></tr>
+<tr><td><code>-nodes</code></td><td>Do not encrypt the private key file with a password. This is for the lab only.</td></tr>
+<tr><td><code>-keyout lab/root.key</code></td><td>Write the root private key here. Keep it secret.</td></tr>
+<tr><td><code>-out lab/root.crt</code></td><td>Write the root certificate here. This file is public.</td></tr>
+<tr><td><code>-days 3650</code></td><td>The root is valid for 3650 days.</td></tr>
+<tr><td><code>-sha256</code></td><td>Sign with SHA-256.</td></tr>
+<tr><td><code>-config conf/root.cnf</code></td><td>Read names and CA extensions from this config file.</td></tr>
+</table>
+
+<h3>2. Create the intermediate private key</h3>
+<pre>openssl genrsa -out lab/intermediate.key 2048
+</pre>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>openssl genrsa</code></td><td>Generate an RSA private key. The matching public key can be derived from it.</td></tr>
+<tr><td><code>-out lab/intermediate.key</code></td><td>Write the intermediate private key here.</td></tr>
+<tr><td><code>2048</code></td><td>Key size in bits.</td></tr>
+</table>
+
+<h3>3. Create the intermediate CSR</h3>
+<pre>openssl req -new \
+  -key lab/intermediate.key \
+  -out lab/intermediate.csr \
+  -config conf/intermediate_req.cnf
+</pre>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>-new</code></td><td>Create a new CSR.</td></tr>
+<tr><td><code>-key lab/intermediate.key</code></td><td>Use this private key. OpenSSL also puts the matching public key into the CSR, then signs the CSR with the private key.</td></tr>
+<tr><td><code>-out lab/intermediate.csr</code></td><td>Write the CSR here.</td></tr>
+<tr><td><code>-config conf/intermediate_req.cnf</code></td><td>Use the intermediate name from this config file.</td></tr>
+</table>
+
+<h3>4. Root signs the intermediate CSR</h3>
+<pre>openssl x509 -req \
+  -in lab/intermediate.csr \
+  -CA lab/root.crt \
+  -CAkey lab/root.key \
+  -CAcreateserial \
+  -out lab/intermediate.crt \
+  -days 1825 \
+  -sha256 \
+  -extfile conf/intermediate_ext.cnf \
+  -extensions v3_intermediate
+</pre>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>openssl x509 -req</code></td><td>Read a CSR and issue a certificate.</td></tr>
+<tr><td><code>-in lab/intermediate.csr</code></td><td>The request being signed.</td></tr>
+<tr><td><code>-CA lab/root.crt</code></td><td>The issuer certificate. Its subject becomes the new certificate issuer.</td></tr>
+<tr><td><code>-CAkey lab/root.key</code></td><td>The root private key that signs the new certificate.</td></tr>
+<tr><td><code>-CAcreateserial</code></td><td>Create <code>lab/root.srl</code> and put a serial number in the new certificate.</td></tr>
+<tr><td><code>-out lab/intermediate.crt</code></td><td>Write the intermediate certificate here.</td></tr>
+<tr><td><code>-days 1825</code></td><td>The intermediate is valid for 1825 days.</td></tr>
+<tr><td><code>-extfile conf/intermediate_ext.cnf</code></td><td>Read extra certificate extensions from this file.</td></tr>
+<tr><td><code>-extensions v3_intermediate</code></td><td>Use the <code>[v3_intermediate]</code> section, which sets <code>CA:TRUE</code>.</td></tr>
+</table>
+
+<h3>5. Create the leaf private key and CSR</h3>
+<pre>openssl genrsa -out lab/leaf.key 2048
+
+openssl req -new \
+  -key lab/leaf.key \
+  -out lab/leaf.csr \
+  -config conf/leaf_req.cnf
+</pre>
+<p>
+This is the same CSR pattern as the intermediate.
+The leaf key belongs to the website, not to a CA.
+</p>
+
+<h3>6. Intermediate signs the leaf CSR</h3>
+<pre>openssl x509 -req \
+  -in lab/leaf.csr \
+  -CA lab/intermediate.crt \
+  -CAkey lab/intermediate.key \
+  -CAcreateserial \
+  -out lab/leaf.crt \
+  -days 365 \
+  -sha256 \
+  -extfile conf/leaf_ext.cnf \
+  -extensions v3_leaf
+</pre>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>-CA lab/intermediate.crt</code></td><td>The intermediate is now the issuer of the leaf.</td></tr>
+<tr><td><code>-CAkey lab/intermediate.key</code></td><td>The intermediate private key signs the leaf.</td></tr>
+<tr><td><code>-days 365</code></td><td>The leaf is valid for 365 days.</td></tr>
+<tr><td><code>-extensions v3_leaf</code></td><td>Write <code>CA:FALSE</code>, TLS server use, and SAN.</td></tr>
+</table>
+
+<h3>7. Build the chain file</h3>
+<pre>cat lab/leaf.crt lab/intermediate.crt &gt; lab/fullchain.crt
+</pre>
+<p>
+<code>fullchain.crt</code> is the leaf first, then the intermediate.
+A server would send this file. The root stays in the trust store.
+</p>
+</section>
+
+<section id="generate" class="card">
+<h2>Part 7 — Full generate flow</h2>
+<pre>1. Root
+   openssl req -x509 ...
+   writes lab/root.key and lab/root.crt
+   subject = issuer = Week8 Lab Root CA
+
+2. Intermediate
+   openssl genrsa ...
+   openssl req -new ...
+   openssl x509 -req -CA lab/root.crt -CAkey lab/root.key ...
+   writes lab/intermediate.key, .csr, and .crt
+   issuer = Week8 Lab Root CA
+
+3. Leaf
+   openssl genrsa ...
+   openssl req -new ...
+   openssl x509 -req -CA lab/intermediate.crt -CAkey lab/intermediate.key ...
+   writes lab/leaf.key, .csr, and .crt
+   issuer = Week8 Lab Intermediate CA
+   SAN = www.week8.lab
+
+4. Chain file
+   cat leaf.crt intermediate.crt &gt; fullchain.crt
+</pre>
+<div class="note">
+  Country names in X.509 must be two letters.
+  This lab uses <code>C = XX</code>.
+  A three-letter value such as LAB is rejected by OpenSSL.
+</div>
+<div class="warn">
+  <code>-nodes</code> stores the private key without a password.
+  That is acceptable in this local lab.
+  A real server private key needs stronger protection.
+</div>
+</section>
+
+<section id="inspect" class="card">
+<h2>Part 8 — How to inspect a certificate</h2>
+<p>
+A certificate is a public file. These commands only display it.
+</p>
+<pre>openssl x509 -in lab/leaf.crt -noout -text
+</pre>
+<p>
+For a shorter beginner view:
+</p>
+<pre>openssl x509 -in lab/root.crt -noout -subject -issuer -dates -serial
+openssl x509 -in lab/intermediate.crt -noout -subject -issuer -dates -serial
+openssl x509 -in lab/leaf.crt -noout -subject -issuer -dates -serial
+openssl x509 -in lab/leaf.crt -noout -ext basicConstraints,subjectAltName
+</pre>
+<table>
+<tr><th>Inspect flag</th><th>Meaning</th></tr>
+<tr><td><code>-in lab/leaf.crt</code></td><td>Read this certificate file.</td></tr>
+<tr><td><code>-noout</code></td><td>Do not print the PEM text again. Print the decoded fields.</td></tr>
+<tr><td><code>-text</code></td><td>Print the full decoded certificate.</td></tr>
+<tr><td><code>-subject</code></td><td>Print who the certificate is for.</td></tr>
+<tr><td><code>-issuer</code></td><td>Print who signed it.</td></tr>
+<tr><td><code>-dates</code></td><td>Print Not Before and Not After.</td></tr>
+<tr><td><code>-serial</code></td><td>Print the serial number.</td></tr>
+<tr><td><code>-ext basicConstraints,subjectAltName</code></td><td>Print CA flags and SAN.</td></tr>
+</table>
+<p>
+To inspect a CSR:
+</p>
+<pre>openssl req -in lab/leaf.csr -noout -subject -verify
+</pre>
+<p>
+<code>-verify</code> checks the CSR self-signature. That proves the requester
+held the matching private key when the CSR was made.
+</p>
+<p>
+The inspect script also checks that the public key inside each certificate
+matches the matching private key file. It does that by exporting both
+public keys and comparing them. It never prints the private key.
+</p>
+<pre>openssl x509 -in lab/leaf.crt -noout -pubkey
+openssl pkey -in lab/leaf.key -pubout
+</pre>
+</section>
+
+<section id="seen" class="card">
+<h2>Part 9 — What this machine printed</h2>
+<p>
+After <code>make</code> in <code>src/Week8</code>, inspect showed:
+</p>
+<pre>root
+  subject = CN = Week8 Lab Root CA
+  issuer  = CN = Week8 Lab Root CA
+  CA:TRUE, pathlen:1
+  Key Usage: Certificate Sign, CRL Sign
+
+intermediate
+  subject = CN = Week8 Lab Intermediate CA
+  issuer  = CN = Week8 Lab Root CA
+  CA:TRUE, pathlen:0
+  Key Usage: Certificate Sign, CRL Sign
+
+leaf
+  subject = CN = www.week8.lab
+  issuer  = CN = Week8 Lab Intermediate CA
+  CA:FALSE
+  Key Usage: Digital Signature, Key Encipherment
+  Extended Key Usage: TLS Web Server Authentication
+  SAN: DNS:www.week8.lab, DNS:week8.lab
+</pre>
+<p>
+All three certificates used RSA-2048 and <code>sha256WithRSAEncryption</code>.
+Each certificate public key matched its private key file.
+The CSR self-signatures verified OK.
+<code>fullchain.crt</code> contained the leaf first, then the intermediate.
+</p>
+</section>
+
+<section id="look" class="card">
+<h2>Part 10 — What to look for in the inspect output</h2>
+<table>
+<tr><th>Check</th><th>Root</th><th>Intermediate</th><th>Leaf</th></tr>
+<tr>
+<td>Subject</td>
+<td>Week8 Lab Root CA</td>
+<td>Week8 Lab Intermediate CA</td>
+<td>www.week8.lab</td>
+</tr>
+<tr>
+<td>Issuer</td>
+<td>Same as subject</td>
+<td>Week8 Lab Root CA</td>
+<td>Week8 Lab Intermediate CA</td>
+</tr>
+<tr>
+<td>CA flag</td>
+<td>CA:TRUE</td>
+<td>CA:TRUE</td>
+<td>CA:FALSE</td>
+</tr>
+<tr>
+<td>SAN</td>
+<td>Not used for a website name</td>
+<td>Not used for a website name</td>
+<td>Must include www.week8.lab</td>
+</tr>
+</table>
+<p>
+If you later visit <code>www.week8.lab</code>, the leaf SAN is the name check that matters.
+The leaf issuer must match the intermediate subject.
+The intermediate issuer must match the root subject.
+</p>
+</section>
+
+<section id="next" class="card">
+<h2>Part 11 — What is still left</h2>
+<p>
+Generate and inspect are done.
+The next Week 8 practical step is to verify the chain:
+</p>
+<pre>leaf -&gt; intermediate -&gt; lab root
+</pre>
+<p>
+That step will use the lab root as the trust anchor, the same way a
+browser uses a root from its trust store.
+</p>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 12 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>Which OpenSSL command makes the self-signed root?</td>
+<td><code>openssl req -x509 -newkey rsa:2048 ...</code></td>
+</tr>
+<tr>
+<td>Which OpenSSL command makes a private key?</td>
+<td><code>openssl genrsa -out file.key 2048</code></td>
+</tr>
+<tr>
+<td>Which OpenSSL command makes a CSR?</td>
+<td><code>openssl req -new -key file.key -out file.csr -config ...</code></td>
+</tr>
+<tr>
+<td>Which OpenSSL command turns a CSR into a signed certificate?</td>
+<td><code>openssl x509 -req -in file.csr -CA ... -CAkey ...</code></td>
+</tr>
+<tr>
+<td>What does a config file contain?</td>
+<td>Names and extensions. It does not contain a private key.</td>
+</tr>
+<tr>
+<td>What does <code>-extfile</code> do?</td>
+<td>It adds certificate extensions such as CA flags and SAN when the CA signs.</td>
+</tr>
+<tr>
+<td>Why does this lab make three certificates?</td>
+<td>That is the same root, intermediate, and leaf shape used by public websites.</td>
+</tr>
+<tr>
+<td>What does a CSR prove?</td>
+<td>The requester holds the private key for the public key in the request.</td>
+</tr>
+<tr>
+<td>Who signs the intermediate certificate?</td>
+<td>The root CA private key.</td>
+</tr>
+<tr>
+<td>Who signs the leaf certificate?</td>
+<td>The intermediate CA private key.</td>
+</tr>
+<tr>
+<td>Which file is secret?</td>
+<td>The <code>.key</code> files.</td>
+</tr>
+<tr>
+<td>What does inspect show on the leaf?</td>
+<td>Subject, issuer, dates, CA:FALSE, and SAN.</td>
+</tr>
+<tr>
+<td>Why is the lab root not trusted by a public browser?</td>
+<td>It is not in the public trust store. It is a private lab CA.</td>
+</tr>
+<tr>
+<td>What comes next?</td>
+<td>Verify the certificate chain.</td>
+</tr>
+</table>
+<div class="note">
+  <strong>Study sequence:</strong>
+  read the config files → generate root with <code>openssl req -x509</code> →
+  generate intermediate key and CSR → root signs with <code>openssl x509 -req</code> →
+  generate leaf key and CSR → intermediate signs →
+  inspect subject, issuer, CA flags, and SAN →
+  later verify the chain.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 8 Generate and Inspect Notes • OpenSSL config files, generate commands, and certificate inspect
+</footer>
+
+</body>
+</html>

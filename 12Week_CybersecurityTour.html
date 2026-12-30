@@ -260,12 +260,15 @@
         Weeks 1 to 5 are complete and on track. Each of those weeks also
         includes extra hands-on work and recap notes. Week 6 has classic
         Diffie-Hellman, ECDH on P-256, and X25519.
-        Week 7 has RSA signatures, ECDSA on P-256, and the Ed25519 review. Weeks 8 to 12 are still ahead.
+        Week 7 has RSA signatures, ECDSA on P-256, and the Ed25519 review.
+        Week 8 theory notes are ready. Generate and inspect certificates are ready.
+        Chain verify is still ahead.
+        Weeks 9 to 12 are still ahead.
       </p>
       <p>
         Weekly CIA review:
         <a href="src/CIA_Open_Points_Review.html"><code>src/CIA_Open_Points_Review.html</code></a>
-        maps confidentiality, integrity, availability, non-repudiation, and the open points after Weeks 1-7.
+        maps confidentiality, integrity, availability, non-repudiation, and the open points after Weeks 1-8 theory.
       </p>
       <div class="table-wrap">
         <table>
@@ -312,7 +315,7 @@
           <tr>
             <td>Week 8</td>
             <td>Certificates and PKI</td>
-            <td>Planned</td>
+            <td>Theory ready. Generate and inspect ready. Chain verify still ahead</td>
           </tr>
           <tr>
             <td>Week 9</td>
@@ -709,7 +712,7 @@
 
       <div class="week">
         <h3>Week 8: Certificates and PKI</h3>
-        <div class="status status-next">Planned</div>
+        <div class="status status-next">Generate and inspect ready</div>
         <p><strong>Job:</strong> Bind a public key to an identity, then trust that binding through a certificate chain.</p>
         <p><strong>Topics:</strong></p>
         <ul>
@@ -718,6 +721,7 @@
           <li>Root CA</li>
           <li>Intermediate CA</li>
           <li>Leaf certificate</li>
+          <li>Trust stores, root updates, and revocation</li>
         </ul>
         <p><strong>Tools:</strong> OpenSSL</p>
         <p><strong>Commands:</strong></p>
@@ -726,10 +730,20 @@
           <li>Inspect certificate</li>
           <li>Verify certificate chain</li>
         </ul>
+        <p><strong>Theory pages:</strong></p>
+        <ul>
+          <li><a href="src/Week8/Week8_PKI_Notes.html"><code>Week8_PKI_Notes.html</code></a> — Week 8 beginner theory, trust-store questions, revocation, and Q&amp;A</li>
+          <li><a href="src/Week7/Week7_PKI_Notes.html"><code>Week7_PKI_Notes.html</code></a> — earlier PKI pre-study</li>
+          <li>Week 8 notes: <a href="src/Week8/Notes.txt"><code>src/Week8/Notes.txt</code></a></li>
+        </ul>
+        <p><strong>Hands-on files:</strong></p>
+        <ul>
+          <li><a href="src/Week8/01_generate_certs.sh"><code>01_generate_certs.sh</code></a> — generate lab root, intermediate, and leaf certificates</li>
+          <li><a href="src/Week8/02_inspect_certs.sh"><code>02_inspect_certs.sh</code></a> — inspect subject, issuer, CA flags, SAN, and key match</li>
+          <li>Generate and inspect notes: <a href="src/Week8/Week8_Generate_Inspect_Notes.html"><code>Week8_Generate_Inspect_Notes.html</code></a></li>
+        </ul>
         <p>
-          Pre-study theory is already in
-          <a href="src/Week7/Week7_PKI_Notes.html"><code>Week7_PKI_Notes.html</code></a>.
-          Week 8 remains the hands-on certificate week.
+          Chain verify is still ahead.
         </p>
         <p><strong>Outcome:</strong> Explain how browsers trust websites and why certificates exist.</p>
       </div>
@@ -903,6 +917,8 @@
         Roadmap updated after the Week 1 to Week 5 review. Weeks 1-5 are complete.
         Week 6 has classic Diffie-Hellman, ECDH on P-256, and X25519.
         Week 7 has RSA signatures, ECDSA on P-256, and EdDSA / Ed25519.
+        Week 8 theory notes are in src/Week8. Generate and inspect are ready.
+        Chain verify is still ahead.
       </p>
     </footer>
   </div>

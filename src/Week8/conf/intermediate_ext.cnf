@@ -1,0 +1,8 @@
+# Extensions written into the intermediate CA certificate.
+# CA:TRUE means this certificate may sign other certificates.
+
+[v3_intermediate]
+basicConstraints = critical, CA:TRUE, pathlen:0
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer

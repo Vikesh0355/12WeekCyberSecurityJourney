@@ -1,0 +1,15 @@
+# Extensions written into the leaf certificate.
+# CA:FALSE means this certificate must not sign other certificates.
+# SAN is the DNS name a browser would check.
+
+[v3_leaf]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+
+[alt_names]
+DNS.1 = www.week8.lab
+DNS.2 = week8.lab

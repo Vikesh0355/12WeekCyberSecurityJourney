@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Weeks 1-7 CIA and Open Points Review</title>
+<title>Weeks 1-8 CIA and Open Points Review</title>
 <style>
 body {
   font-family: Arial, Helvetica, sans-serif;
@@ -120,7 +120,7 @@ footer {
 <body>
 
 <header>
-  <h1>Weeks 1–7 review: CIA and open points</h1>
+  <h1>Weeks 1–8 review: CIA and open points</h1>
   <p>A weekly review page for confidentiality, integrity, availability, non-repudiation, and what is still open</p>
 </header>
 
@@ -130,21 +130,21 @@ footer {
   <div class="tag">Review</div>
   <div class="tag">CIA</div>
   <div class="tag">Non-repudiation</div>
-  <div class="tag">Weeks 1-7</div>
+  <div class="tag">Weeks 1-8</div>
   <div class="tag">Open points</div>
 
   <div class="note">
     <strong>How to use this page:</strong> Open it at the start or end of each week.
     First read the goal meanings. Then look at the map table.
     After that, read the week you just finished, and the list of points still open.
-    This page follows the Week 1–7 <code>Notes.txt</code> files.
+    This page follows the Week 1–8 <code>Notes.txt</code> files. Week 8 theory, generate, and inspect are written. Chain verify is still ahead.
   </div>
 
   <div class="toc">
     <strong>Contents</strong>
     <ol>
       <li><a href="#goals">Part 1 — CIA, authentication, and non-repudiation</a></li>
-      <li><a href="#map">Part 2 — Week 1–7 map</a></li>
+      <li><a href="#map">Part 2 — Week 1–8 map</a></li>
       <li><a href="#week1">Part 3 — Week 1 Hash</a></li>
       <li><a href="#week2">Part 4 — Week 2 Symmetric encryption</a></li>
       <li><a href="#week3">Part 5 — Week 3 MAC</a></li>
@@ -152,9 +152,10 @@ footer {
       <li><a href="#week5">Part 7 — Week 5 Public keys</a></li>
       <li><a href="#week6">Part 8 — Week 6 Key exchange</a></li>
       <li><a href="#week7">Part 9 — Week 7 Digital signatures</a></li>
-      <li><a href="#open">Part 10 — Still open after Week 7</a></li>
-      <li><a href="#later">Part 11 — What Week 8 will close</a></li>
-      <li><a href="#checklist">Part 12 — Weekly review checklist</a></li>
+      <li><a href="#week8">Part 10 — Week 8 Certificates and PKI</a></li>
+      <li><a href="#open">Part 11 — Still open after Week 8 theory</a></li>
+      <li><a href="#later">Part 12 — What later weeks will close</a></li>
+      <li><a href="#checklist">Part 13 — Weekly review checklist</a></li>
     </ol>
   </div>
 </div>
@@ -211,7 +212,7 @@ Authentication is also tracked here, because the Week 1–7 notes use it often.
 </section>
 
 <section id="map" class="card">
-<h2>Part 2 — Week 1–7 map</h2>
+<h2>Part 2 — Week 1–8 map</h2>
 <table>
 <tr>
 <th>Week</th>
@@ -277,13 +278,22 @@ Authentication is also tracked here, because the Week 1–7 notes use it often.
 <td><span class="status open">Open</span></td>
 <td><span class="status mapped">Mapped</span></td>
 </tr>
+<tr>
+<td>Week 8</td>
+<td>Certificates and PKI; generate and inspect</td>
+<td><span class="status open">Open</span></td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status partial">Partial</span></td>
+</tr>
 </table>
 
 <div class="note">
   Week 3 and Week 4 map integrity with a <strong>shared key</strong>.
   That gives shared-key authentication.
   Week 7 maps integrity and non-repudiation with a private signing key.
-  A valid signature still needs a trusted public key. Week 8 PKI binds that key to a name.
+  Week 8 theory binds that public key to a name with a certificate chain.
+  Generate and inspect are done. Non-repudiation stays partial until the lab chain is verified.
 </div>
 </section>
 
@@ -504,7 +514,8 @@ Ed25519 signs and verifies.
 <div class="warn">
   A valid signature proves control of a private key.
   It still needs a trusted answer to: whose public key is this?
-  That binding is PKI, planned for Week 8.
+  That binding is PKI. Week 8 theory is on
+  <a href="Week8/Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>.
 </div>
 </section>
 
@@ -601,7 +612,8 @@ The message can stay readable.
   A valid signature proves control of a private key.
   It still needs a trusted answer to: whose public key is this?
   Anyone can generate a key pair and claim to be Bob.
-  That binding is PKI, planned for Week 8.
+  That binding is PKI. Week 8 theory is on
+  <a href="Week8/Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>.
 </div>
 
 <pre>Week 7 answers: who signed these bytes, and were they changed?
@@ -609,74 +621,134 @@ Week 7 leaves open: whose public key is this? Certificates close that in Week 8.
 </pre>
 </section>
 
-<section id="open" class="card">
-<h2>Part 10 — Still open after Week 7</h2>
+<section id="week8" class="card">
+<h2>Part 10 — Week 8 Certificates and PKI</h2>
+<p>
+Notes: <a href="Week8/Notes.txt">Week8/Notes.txt</a>.
+Theory: <a href="Week8/Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>.
+Pre-study: <a href="Week7/Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+Week 8 binds a public key to a name, then trusts that binding through a chain.
+A leaf certificate is signed by an intermediate CA. The intermediate is signed by a root.
+The root is trusted because it is already in the trust store.
+Generate and inspect are done:
+<a href="Week8/Week8_Generate_Inspect_Notes.html">Week8_Generate_Inspect_Notes.html</a>.
+Chain verify is still ahead.
+</p>
+
 <table>
-<tr><th>Goal or gap</th><th>Status after Week 7</th><th>Why it is still open</th></tr>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
 <tr>
 <td>Confidentiality</td>
-<td><span class="status mapped">Mostly mapped</span></td>
-<td>Covered when encryption or AEAD is used. Week 7 signatures do not hide the message.</td>
+<td><span class="status open">Open</span></td>
+<td>Certificates carry public keys and names. They do not hide the later web traffic. TLS session keys do that after identity is accepted.</td>
 </tr>
 <tr>
 <td>Integrity</td>
 <td><span class="status mapped">Mapped</span></td>
-<td>MAC, AEAD, and signatures all reject a changed message. Signatures add public proof with a private key.</td>
+<td>Each certificate is signed. A changed certificate byte fails the issuer signature check. Tampering with a name or public key is detected.</td>
 </tr>
 <tr>
 <td>Availability</td>
 <td><span class="status open">Open</span></td>
-<td>Weeks 1–7 do not implement uptime, backups, or flood protection.</td>
+<td>PKI checks identity. It does not keep a website running.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>The chain check authenticates the named public key. TLS later proves the server holds the matching private key.</td>
 </tr>
 <tr>
 <td>Non-repudiation</td>
+<td><span class="status partial">Partial</span></td>
+<td>A trusted certificate makes the Week 7 signature proof usable: the public key now belongs to a name. Lab certificates are generated and inspected. Chain verify is still ahead.</td>
+</tr>
+</table>
+
+<div class="warn">
+  Week 8 theory answers whose public key this is.
+  Lab certificates are generated and inspected.
+  The leftover lab work is to verify that chain with OpenSSL.
+  Replay and freshness still belong to TLS.
+</div>
+
+<pre>Week 8 theory answers: whose public key is this, and why can I trust that binding?
+Week 8 still leaves open: verify the lab chain yourself.
+</pre>
+</section>
+
+<section id="open" class="card">
+<h2>Part 11 — Still open after Week 8 theory</h2>
+<table>
+<tr><th>Goal or gap</th><th>Status after Week 8 theory</th><th>Why it is still open</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status mapped">Mostly mapped</span></td>
+<td>Covered when encryption or AEAD is used. Certificates do not hide the message.</td>
+</tr>
+<tr>
+<td>Integrity</td>
 <td><span class="status mapped">Mapped</span></td>
-<td>Week 7 signatures give beginner-level non-repudiation. The proof still depends on a trusted public key.</td>
+<td>MAC, AEAD, signatures, and signed certificates all reject a changed value.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>Weeks 1–8 do not implement uptime, backups, or flood protection.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status partial">Partial</span></td>
+<td>Week 7 signatures plus Week 8 identity theory give the beginner picture. Lab certificates exist. Chain verify is still ahead.</td>
 </tr>
 <tr>
 <td>Identity of a public key</td>
-<td><span class="status open">Open</span></td>
-<td>A public key, DH value, X25519 key, or signature key still needs proof of who sent it.</td>
+<td><span class="status partial">Partial</span></td>
+<td>The theory is mapped, and the lab certificates were generated and inspected. Chain verify is still ahead.</td>
 </tr>
 <tr>
 <td>Replay / freshness</td>
 <td><span class="status open">Open</span></td>
-<td>A valid old signed message or AEAD packet can be sent again unless the protocol adds freshness data.</td>
+<td>A valid old signed message or AEAD packet can be sent again unless the protocol adds freshness data. TLS covers that later.</td>
 </tr>
 <tr>
 <td>Safe key sharing</td>
 <td><span class="status partial">Partial</span></td>
-<td>Week 6 computes a shared secret. Week 7 can sign a public value. Binding that key to a name is still Week 8.</td>
+<td>Week 6 computes a shared secret. Week 8 binds the public key to a name in theory. TLS still has to use that binding in a live handshake.</td>
 </tr>
 </table>
 </section>
 
 <section id="later" class="card">
-<h2>Part 11 — What Week 8 will close</h2>
+<h2>Part 12 — What later weeks will close</h2>
 <table>
 <tr><th>Later week</th><th>What it adds</th><th>Open point it targets</th></tr>
 <tr>
-<td>Week 8 Certificates and PKI</td>
-<td>X.509 certificates, CAs, and certificate chains</td>
-<td>Whose public key is this? Bind the key to a name and trust that binding</td>
+<td>Week 8 OpenSSL hands-on</td>
+<td>Verify the lab certificate chain</td>
+<td>Finish the identity binding after generate and inspect</td>
+</tr>
+<tr>
+<td>Weeks 9-10 TLS</td>
+<td>Handshake messages, certificate checks, and session keys</td>
+<td>Use PKI in a live protocol, including freshness</td>
 </tr>
 </table>
 
 <p>
-Pre-study page:
-<a href="Week7/Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+Week 8 theory:
+<a href="Week8/Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>.
 Week 7 signature pages stay available as the proof that a private key signed the bytes.
 </p>
 
 <div class="note">
-  After Week 7, the missing piece for this study path is:
-  whose public key is this?
+  After generate and inspect, the missing lab piece is:
+  verify the chain yourself.
   Availability remains outside these crypto weeks.
 </div>
 </section>
 
 <section id="checklist" class="card">
-<h2>Part 12 — Weekly review checklist</h2>
+<h2>Part 13 — Weekly review checklist</h2>
 <p>
 Use these questions each week. Answer them from the notes of the week you just finished.
 </p>
@@ -696,13 +768,14 @@ Week 4 leftover: AEAD still uses a shared key; replay is still possible
 Week 5 leftover: whose public key is this?
 Week 6 leftover: who sent the DH / ECDH / X25519 public value?
 Week 7 leftover: a valid signature still needs a trusted public key
+Week 8 leftover: verify the lab certificate chain
 </pre>
 </section>
 
 </main>
 
 <footer>
-Weeks 1–7 CIA and Open Points Review • Use this page each week to see what is mapped and what is still open
+Weeks 1–8 CIA and Open Points Review • Use this page each week to see what is mapped and what is still open
 </footer>
 
 </body>

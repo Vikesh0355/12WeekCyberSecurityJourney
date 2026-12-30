@@ -33,6 +33,7 @@ Pre-study pages
 ---------------
 Week7_Digital_Signature_Notes.html
 Week7_PKI_Notes.html
+Week 8 theory: ../Week8/Week8_PKI_Notes.html
 CIA review: ../CIA_Open_Points_Review.html
 
 Topics
@@ -222,6 +223,7 @@ Key reminders
 - Only the private-key holder can create a valid signature.
 - A valid signature does not by itself prove whose public key this is.
   That binding is Week 8 PKI.
+  Week 8 theory: ../Week8/Week8_PKI_Notes.html
 - Run 01_RSA_keygen first so the Week 7 RSA PEM files exist.
 - Run 03_ECDSA_keygen first so the Week 7 ECDSA PEM files exist.
 - Run 05_Ed25519_keygen first so the Week 7 Ed25519 PEM files exist.
@@ -236,3 +238,4 @@ RSA, ECDSA, and Ed25519 all sign and verify.
 Their keys, hashes, and signature sizes differ.
 The leftover question for all three is whose public key this is.
 Week 8 PKI answers that question.
+Read ../Week8/Week8_PKI_Notes.html for the full Week 8 theory and Q&A.

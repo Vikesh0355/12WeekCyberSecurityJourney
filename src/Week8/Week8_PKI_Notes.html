@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 8 - Certificates and PKI Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+.qa {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 20px;
+  border-radius: 8px;
+  margin: 20px 0;
+}
+.qa h3 { margin-top: 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 8 — Certificates and PKI explained slowly</h1>
+  <p>A beginner page for X.509 certificates, root CA, intermediate CA, leaf certificates, trust stores, revocation, and the questions asked before this page was written</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 8</div>
+  <div class="tag">PKI</div>
+  <div class="tag">X.509</div>
+  <div class="tag">Certificate chain</div>
+  <div class="tag">Trust store</div>
+  <div class="tag">Revocation</div>
+  <div class="tag">Q&amp;A</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Week 7 already showed that a signature proves a private key signed some bytes.
+    Week 8 answers the leftover question: whose public key is this?
+    A pre-study page is already in
+    <a href="../Week7/Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+    This Week 8 page is the full theory, including every question asked
+    after that pre-study.
+    OpenSSL hands-on comes after this theory: generate, inspect, and verify a chain.
+    Generate and inspect are in
+    <a href="Week8_Generate_Inspect_Notes.html">Week8_Generate_Inspect_Notes.html</a>.
+    Chain verify comes after that.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Week 8 starts from the Week 7 leftover</a></li>
+      <li><a href="#what">Part 2 — What PKI is</a></li>
+      <li><a href="#cert">Part 3 — A certificate is a signed public statement</a></li>
+      <li><a href="#fields">Part 4 — Fields a verifier actually uses</a></li>
+      <li><a href="#csr">Part 5 — CSR comes before the certificate</a></li>
+      <li><a href="#ca">Part 6 — Root CA, intermediate CA, and leaf certificate</a></li>
+      <li><a href="#chain">Part 7 — How a certificate chain is checked</a></li>
+      <li><a href="#browser">Part 8 — How a browser trusts a website</a></li>
+      <li><a href="#checks">Part 9 — Checks that must pass</a></li>
+      <li><a href="#files">Part 10 — PEM, DER, and common file names</a></li>
+      <li><a href="#store">Part 11 — Trust stores, Chrome, and a Windows laptop</a></li>
+      <li><a href="#maintain">Part 12 — Who maintains public CAs and root CAs</a></li>
+      <li><a href="#arrive">Part 13 — How a laptop gets new roots and intermediates</a></li>
+      <li><a href="#revoke">Part 14 — Outdated, compromised, and revoked certificates</a></li>
+      <li><a href="#self">Part 15 — Self-signed certificates and private CAs</a></li>
+      <li><a href="#google">Part 16 — Live chain example: www.google.com</a></li>
+      <li><a href="#qa">Part 17 — Questions asked before this page</a></li>
+      <li><a href="#later">Part 18 — Week 8 hands-on: generate and inspect</a></li>
+      <li><a href="#revision">Part 19 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Week 8 starts from the Week 7 leftover</h2>
+<p>
+Week 7 verify answers:
+</p>
+<pre>Does this signature match this message and this public key?</pre>
+<p>
+It does not answer:
+</p>
+<pre>Does this public key belong to Bob, or to example.com?</pre>
+<p>
+Anyone can create a key pair. Anyone can send a public key and say “I am Bob.”
+If Alice trusts the first public key she receives, a stranger can sit in the middle.
+The signature math still passes, because Alice is checking the stranger’s key.
+</p>
+<pre>Alice needs Bob's public key.
+A stranger sends a public key and says "I am Bob."
+Alice verifies the stranger's signature with the stranger's key.
+The check passes.
+Alice is not talking to Bob.
+</pre>
+<p>
+PKI is the system that binds a public key to a name, then lets other people
+trust that binding.
+</p>
+<div class="note">
+  The main idea of Week 8: a certificate is a signed statement.
+  It says “this public key belongs to this name, for this time, for these uses.”
+  A trusted authority signs that statement. Your computer already trusts
+  some of those authorities.
+</div>
+<p>
+Week 8 job from the roadmap:
+</p>
+<ul>
+<li>Bind a public key to an identity.</li>
+<li>Trust that binding through a certificate chain.</li>
+<li>Explain how browsers trust websites and why certificates exist.</li>
+</ul>
+</section>
+
+<section id="what" class="card">
+<h2>Part 2 — What PKI is</h2>
+<p>
+PKI means Public Key Infrastructure.
+It is the set of rules, roles, files, and checks that make public keys
+usable on a network.
+</p>
+<table>
+<tr><th>PKI piece</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Key pair</td>
+<td>A public key and a private key. Week 5 already made these.</td>
+</tr>
+<tr>
+<td>Identity / name</td>
+<td>A person, device, or website name, such as <code>www.example.com</code>.</td>
+</tr>
+<tr>
+<td>Certificate</td>
+<td>A signed public file that binds a public key to a name.</td>
+</tr>
+<tr>
+<td>Certificate Authority (CA)</td>
+<td>An issuer that signs certificates after checking a request.</td>
+</tr>
+<tr>
+<td>Trust store</td>
+<td>The list of CA certificates your browser or OS already trusts.</td>
+</tr>
+<tr>
+<td>Certificate chain</td>
+<td>Leaf certificate, then intermediate CA, then root CA.</td>
+</tr>
+<tr>
+<td>Revocation</td>
+<td>A way to stop trusting a certificate before its end date.</td>
+</tr>
+</table>
+<p>
+PKI does not replace signatures. PKI uses signatures.
+The CA signs the certificate. The website later signs handshake data with
+the private key that matches the certificate.
+</p>
+<h3>What PKI is for</h3>
+<ul>
+<li>Websites: prove that <code>www.example.com</code> holds the matching private key.</li>
+<li>Software updates: prove that a vendor signed a release.</li>
+<li>Email and documents: prove who signed a file.</li>
+<li>Company devices: let internal servers trust each other with a private CA.</li>
+</ul>
+</section>
+
+<section id="cert" class="card">
+<h2>Part 3 — A certificate is a signed public statement</h2>
+<p>
+A certificate is not a secret. It is a public document.
+It usually contains a public key, a name, dates, allowed uses, and a
+signature from the issuer.
+</p>
+<pre>Certificate contents, beginner view:
+
+  Subject:      who this certificate is for
+  Public key:   the key that belongs to that subject
+  Issuer:       who signed this certificate
+  Validity:     start date and end date
+  Extensions:   extra rules, such as allowed DNS names
+  Signature:    the issuer's signature over the certificate data
+</pre>
+<pre>Unsigned request, made by the website owner:
+  "I am www.example.com. Here is my public key."
+
+CA checks the request, then issues a certificate:
+  Subject    = www.example.com
+  Public key = the website public key
+  Issuer     = Example CA
+  Signature  = Sign(CA_private, certificate data)
+</pre>
+<p>
+Anyone can read the certificate. Anyone with the CA public key can verify
+the CA signature. Only the CA private key could have created that signature.
+Only the website private key matches the public key inside the certificate.
+</p>
+<div class="warn">
+  The certificate contains the public key.
+  The certificate does not contain the private key.
+  The private key stays on the server, in a key file, HSM, or other secret store.
+  If the private key leaks, the certificate can no longer be trusted,
+  even if the dates are still valid.
+</div>
+<p>
+The common certificate format on the web is X.509.
+When people say “TLS certificate” or “SSL certificate,” they almost always
+mean an X.509 certificate.
+Week 8 inspects these files with OpenSSL. This machine already has
+OpenSSL 3.0.13.
+</p>
+</section>
+
+<section id="fields" class="card">
+<h2>Part 4 — Fields a verifier actually uses</h2>
+<p>
+You do not need every ASN.1 detail yet. You do need to recognise the
+fields that a verifier actually uses.
+</p>
+<table>
+<tr><th>Field</th><th>What to look for</th></tr>
+<tr>
+<td>Version</td>
+<td>Modern certificates are version 3, which allows extensions.</td>
+</tr>
+<tr>
+<td>Serial number</td>
+<td>A unique number chosen by the issuer. Used later in revocation lists.</td>
+</tr>
+<tr>
+<td>Signature algorithm</td>
+<td>How the issuer signed this certificate, for example SHA-256 with RSA, or ECDSA with SHA-256.</td>
+</tr>
+<tr>
+<td>Issuer</td>
+<td>The CA name. This should match the subject of the next certificate in the chain.</td>
+</tr>
+<tr>
+<td>Validity</td>
+<td><code>Not Before</code> and <code>Not After</code>. The current time must sit inside that window.</td>
+</tr>
+<tr>
+<td>Subject</td>
+<td>The name of the certificate owner. For a website, the important names are often in Subject Alternative Name, not only in the old Common Name.</td>
+</tr>
+<tr>
+<td>Subject Public Key Info</td>
+<td>The public key and its algorithm: RSA, P-256, Ed25519, and so on.</td>
+</tr>
+<tr>
+<td>Extensions</td>
+<td>Extra rules: CA or not, allowed key uses, DNS names, CRL or OCSP locations.</td>
+</tr>
+<tr>
+<td>Signature</td>
+<td>The issuer signature over the certificate.</td>
+</tr>
+</table>
+<h3>Extensions a beginner should recognise</h3>
+<table>
+<tr><th>Extension</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Basic Constraints</td>
+<td>Says whether this certificate may act as a CA. A website leaf certificate should have <code>CA:FALSE</code>.</td>
+</tr>
+<tr>
+<td>Key Usage</td>
+<td>Says what the key may do, such as digital signature or key encipherment.</td>
+</tr>
+<tr>
+<td>Extended Key Usage</td>
+<td>More specific uses, such as TLS server authentication.</td>
+</tr>
+<tr>
+<td>Subject Alternative Name (SAN)</td>
+<td>The DNS names the certificate is allowed to represent, such as <code>example.com</code> and <code>www.example.com</code>.</td>
+</tr>
+<tr>
+<td>Authority Information Access (AIA)</td>
+<td>Often points to the issuer certificate and to an OCSP responder.</td>
+</tr>
+<tr>
+<td>CRL Distribution Points</td>
+<td>Where a certificate revocation list can be fetched.</td>
+</tr>
+</table>
+<div class="note">
+  For websites, SAN is the name check that matters.
+  A browser compares the name you typed with the DNS names in the certificate.
+  If you visit <code>www.example.com</code>, that name must appear in the certificate.
+</div>
+</section>
+
+<section id="csr" class="card">
+<h2>Part 5 — CSR comes before the certificate</h2>
+<p>
+A website does not start by asking the world to trust a raw public key.
+It usually does this:
+</p>
+<pre>1. Generate a key pair
+2. Create a CSR: public key + requested name
+3. Sign the CSR with the matching private key
+4. Send the CSR to a CA
+5. CA checks the CSR signature and the right to the name
+6. CA issues a certificate signed by the CA
+</pre>
+<p>
+The CSR proves: “I hold the private key for this public key.”
+The certificate later says: “this public key belongs to this name.”
+</p>
+<table>
+<tr><th>File</th><th>Who creates it</th><th>What it proves</th></tr>
+<tr>
+<td>CSR</td>
+<td>The website owner</td>
+<td>The requester holds the matching private key.</td>
+</tr>
+<tr>
+<td>Certificate</td>
+<td>The CA</td>
+<td>A CA checked the request and bound the public key to the name.</td>
+</tr>
+</table>
+</section>
+
+<section id="ca" class="card">
+<h2>Part 6 — Root CA, intermediate CA, and leaf certificate</h2>
+<p>
+A public website certificate is usually not signed directly by a root CA.
+The usual chain has three levels.
+</p>
+<pre>Root CA
+  the boss. Already trusted. Rarely used day to day.
+
+Intermediate CA
+  the office that does the daily signing work.
+
+Leaf certificate
+  the ID card of the website, server, or device.
+</pre>
+
+<h3>Leaf certificate</h3>
+<p>
+A leaf is the end certificate. It is not a CA.
+For <code>https://www.example.com</code>, the leaf says:
+</p>
+<pre>This public key belongs to www.example.com
+It is valid from this date to that date
+It may be used for TLS server authentication
+CA:FALSE
+Signed by: Example Intermediate CA
+</pre>
+<p>
+Use case of a leaf:
+</p>
+<ul>
+<li>The browser asked for <code>www.example.com</code>.</li>
+<li>The server sends this leaf.</li>
+<li>The browser reads the public key and the DNS name from it.</li>
+<li>Later, TLS checks that the server holds the matching private key.</li>
+</ul>
+<p>
+The leaf is the certificate people usually mean when they say “the website certificate.”
+A leaf must not be allowed to sign other certificates. That is why it has <code>CA:FALSE</code>.
+</p>
+
+<h3>Intermediate CA</h3>
+<p>
+An intermediate CA is a CA that sits between the root and the leaf.
+</p>
+<pre>Root CA private key
+  signs the intermediate CA certificate
+
+Intermediate CA private key
+  signs the website leaf certificate
+</pre>
+<p>
+The intermediate certificate says:
+</p>
+<pre>This public key belongs to Example Intermediate CA
+This certificate MAY act as a CA
+CA:TRUE
+Signed by: Example Root CA
+</pre>
+<p>
+Use case of an intermediate:
+</p>
+<ul>
+<li>The root stays as safe and unused as possible.</li>
+<li>The intermediate does the daily work of issuing website certificates.</li>
+<li>If the intermediate is compromised, that intermediate can be revoked.</li>
+<li>The root can stay trusted and issue a new intermediate.</li>
+</ul>
+<p>
+The server usually sends the leaf and the intermediate.
+The browser already has the root in its trust store.
+</p>
+
+<h3>Root CA</h3>
+<p>
+A root CA certificate is the trust anchor.
+It is usually self-signed: the issuer and the subject are the same CA.
+The root private key is kept offline as much as possible.
+The root certificate lives in the browser or OS trust store.
+A website usually does not need to send the root for trust to work.
+</p>
+
+<h3>Why not let the root sign every website directly?</h3>
+<p>
+A root could sign leaves directly. Many labs do that for a tiny test.
+Public internet PKI usually does not, for these reasons:
+</p>
+<table>
+<tr><th>Reason</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Protect the root key</td>
+<td>The root private key can stay offline. Daily signing uses the intermediate.</td>
+</tr>
+<tr>
+<td>Limit damage</td>
+<td>A stolen intermediate key is bad, but the root can revoke that intermediate.</td>
+</tr>
+<tr>
+<td>Separate jobs</td>
+<td>One root can have several intermediates for different policies.</td>
+</tr>
+</table>
+<p>
+If a root signed every website and that root key leaked, almost everything
+under that root would be in danger. An intermediate is a buffer.
+</p>
+
+<h3>Tiny chain picture</h3>
+<pre>Root CA certificate
+  Subject: Example Root
+  Issuer:  Example Root          &lt;- self-signed
+  CA:TRUE
+
+        signs
+
+Intermediate CA certificate
+  Subject: Example Intermediate
+  Issuer:  Example Root
+  CA:TRUE
+
+        signs
+
+Leaf certificate
+  Subject: www.example.com
+  Issuer:  Example Intermediate
+  CA:FALSE
+  Public key: website public key
+</pre>
+<p>
+Issuer of one certificate should match subject of the next certificate up the chain.
+</p>
+<table>
+<tr><th>Certificate</th><th>Is it a CA?</th><th>Who signs it?</th><th>What it is for</th></tr>
+<tr>
+<td>Root</td>
+<td>Yes</td>
+<td>Itself</td>
+<td>Trust anchor in the trust store</td>
+</tr>
+<tr>
+<td>Intermediate</td>
+<td>Yes</td>
+<td>Root, or a higher intermediate</td>
+<td>Issue leaf certificates day to day</td>
+</tr>
+<tr>
+<td>Leaf</td>
+<td>No</td>
+<td>Intermediate</td>
+<td>Identify the website or server</td>
+</tr>
+</table>
+<p>
+One sentence each:
+</p>
+<ul>
+<li><strong>Leaf:</strong> this public key belongs to this website.</li>
+<li><strong>Intermediate:</strong> this CA is allowed to sign website certificates, and the root vouches for it.</li>
+<li><strong>Root:</strong> this is why the signer can be trusted at all.</li>
+</ul>
+</section>
+
+<section id="chain" class="card">
+<h2>Part 7 — How a certificate chain is checked</h2>
+<p>
+A chain check is a sequence of signature checks, plus name, date, and usage checks.
+This is Week 7 signature verify, used twice or more.
+</p>
+<pre>Server sends:
+  leaf certificate for www.example.com
+  intermediate CA certificate
+
+Client already has:
+  trusted root CA certificates
+
+Client checks:
+  1. Leaf is inside its validity dates.
+  2. Leaf SAN contains www.example.com.
+  3. Leaf signature verifies with the intermediate public key.
+  4. Intermediate is allowed to be a CA.
+  5. Intermediate is inside its validity dates.
+  6. Intermediate signature verifies with the root public key.
+  7. Root is in the local trust store.
+  8. None of the certificates is revoked, if revocation is checked.
+</pre>
+<table>
+<tr><th>Certificate being checked</th><th>Public key used to verify its signature</th></tr>
+<tr>
+<td>Leaf</td>
+<td>Intermediate CA public key</td>
+</tr>
+<tr>
+<td>Intermediate</td>
+<td>Root CA public key</td>
+</tr>
+<tr>
+<td>Root</td>
+<td>Its own public key, because a root is self-signed. Trust comes from the trust store.</td>
+</tr>
+</table>
+<p>
+If any signature fails, the chain fails.
+If the leaf is valid but the issuer is unknown, the chain fails.
+If the chain is valid but the DNS name does not match, the website check fails.
+</p>
+<p>
+Names must also line up:
+</p>
+<pre>leaf issuer            == intermediate subject
+intermediate issuer    == root subject
+</pre>
+<div class="warn">
+  A valid chain proves that a trusted CA issued this public key for this name.
+  The client still needs proof that the server holds the matching private key.
+  In TLS, the server signs handshake data. That later signature is checked
+  with the public key from the leaf certificate.
+</div>
+<table>
+<tr><th>Check</th><th>Key used</th><th>Question</th></tr>
+<tr>
+<td>Chain signatures</td>
+<td>CA public keys</td>
+<td>Did a trusted CA issue this certificate?</td>
+</tr>
+<tr>
+<td>TLS server proof</td>
+<td>Leaf public key</td>
+<td>Does this server hold the website private key?</td>
+</tr>
+</table>
+<p>
+The leaf public key is not used to check the leaf’s own CA signature.
+The leaf public key is used later, to check that the server holds the matching private key.
+</p>
+</section>
+
+<section id="browser" class="card">
+<h2>Part 8 — How a browser trusts a website</h2>
+<p>
+When you open <code>https://www.example.com</code>, the browser does more
+than download a page. A simplified picture:
+</p>
+<pre>1. You type https://www.example.com
+2. The browser starts TLS with that server.
+3. The server sends its leaf certificate and usually the intermediate.
+4. The browser builds a chain up to a trusted root.
+5. The browser checks dates, names, CA flags, key usage, and signatures.
+6. The browser checks that the server can use the matching private key.
+7. If those checks pass, the browser accepts the server identity.
+8. Key exchange then creates session keys. Week 6 was that step.
+9. Application data is then encrypted and authenticated. Week 4 AEAD is that later protection.
+</pre>
+<table>
+<tr><th>Stage</th><th>Key</th><th>Job</th></tr>
+<tr>
+<td>Chain check</td>
+<td>Intermediate / root public keys</td>
+<td>Prove the leaf was issued by a trusted CA path</td>
+</tr>
+<tr>
+<td>Server identity proof</td>
+<td>Leaf public key</td>
+<td>Prove the server holds the matching private key</td>
+</tr>
+<tr>
+<td>Later HTTPS data</td>
+<td>TLS session keys</td>
+<td>Hide and authenticate the actual web traffic</td>
+</tr>
+</table>
+<p>
+Secure communication does not keep using the root CA private key, or the
+intermediate private key, for every page.
+Those CA private keys were used earlier, when the certificates were issued.
+During your visit, the browser uses CA public keys to check signatures.
+</p>
+<h3>What the padlock is really saying</h3>
+<p>
+A successful HTTPS connection means:
+</p>
+<ul>
+<li>The certificate chain reached a trusted root.</li>
+<li>The certificate is currently valid.</li>
+<li>The name in the certificate matches the site you asked for.</li>
+<li>The server proved possession of the private key.</li>
+<li>The session is encrypted.</li>
+</ul>
+<p>
+It does not mean the website content is honest, or that the company is
+trustworthy in a business sense. It means the browser authenticated the
+named server and protected the connection.
+</p>
+<div class="note">
+  This is why certificates exist.
+  Without them, the browser could encrypt a session with whoever answered
+  the TCP connection. Encryption without identity still lets a middle
+  person sit in the path.
+</div>
+<pre>Without certificates:
+  You connect to whoever answered.
+  A stranger can say "I am www.google.com"
+  and start encryption with you.
+  The traffic is hidden, but you are talking to the stranger.
+
+With certificates:
+  The stranger can make a key pair.
+  The stranger cannot make a trusted chain for www.google.com
+  unless a trusted CA signed that leaf.
+  The browser rejects the fake identity.
+</pre>
+</section>
+
+<section id="checks" class="card">
+<h2>Part 9 — Checks that must pass</h2>
+<p>
+A careful verifier does not stop at “the file looks like a certificate.”
+These checks belong together.
+</p>
+<table>
+<tr><th>Check</th><th>Fail example</th></tr>
+<tr>
+<td>Parse the certificate</td>
+<td>The file is truncated or not X.509.</td>
+</tr>
+<tr>
+<td>Build a chain to a trusted root</td>
+<td>The issuer is unknown.</td>
+</tr>
+<tr>
+<td>Verify every signature in the chain</td>
+<td>A certificate byte was changed, so the issuer signature fails.</td>
+</tr>
+<tr>
+<td>Check validity dates</td>
+<td>The certificate expired yesterday.</td>
+</tr>
+<tr>
+<td>Check the name</td>
+<td>The certificate is for <code>other.example</code>, but the user asked for <code>www.example.com</code>.</td>
+</tr>
+<tr>
+<td>Check Basic Constraints</td>
+<td>A leaf certificate is presented as if it were a CA.</td>
+</tr>
+<tr>
+<td>Check key usage</td>
+<td>The key is not allowed to authenticate a TLS server.</td>
+</tr>
+<tr>
+<td>Check revocation, when required</td>
+<td>The CA has already revoked this serial number.</td>
+</tr>
+<tr>
+<td>Prove private-key possession</td>
+<td>The peer cannot sign the handshake challenge.</td>
+</tr>
+</table>
+<div class="note">
+  Week 7 focuses on the signature math.
+  Week 8 focuses on certificates and chains.
+  TLS uses both: first trust the public key, then use that public key
+  to verify the server signature.
+</div>
+</section>
+
+<section id="files" class="card">
+<h2>Part 10 — PEM, DER, and common file names</h2>
+<p>
+Week 5 already saved public and private keys as PEM files.
+Certificates use the same two encodings.
+</p>
+<table>
+<tr><th>Encoding</th><th>What it looks like</th><th>Beginner meaning</th></tr>
+<tr>
+<td>DER</td>
+<td>Binary bytes</td>
+<td>The compact binary form of the certificate or key.</td>
+</tr>
+<tr>
+<td>PEM</td>
+<td>Text with <code>BEGIN</code> and <code>END</code> lines</td>
+<td>Base64 text wrapped around DER. Easy to copy, email, or store in a text file.</td>
+</tr>
+</table>
+<pre>-----BEGIN CERTIFICATE-----
+...base64 data...
+-----END CERTIFICATE-----
+</pre>
+<table>
+<tr><th>Common name</th><th>Usual contents</th></tr>
+<tr>
+<td><code>.pem</code>, <code>.crt</code>, <code>.cer</code></td>
+<td>Often a PEM certificate. Some <code>.cer</code> files are DER.</td>
+</tr>
+<tr>
+<td><code>.key</code></td>
+<td>Often a private key. Keep it secret.</td>
+</tr>
+<tr>
+<td><code>.csr</code></td>
+<td>Certificate Signing Request. The owner’s public key and name, signed by the owner’s private key, sent to a CA.</td>
+</tr>
+<tr>
+<td><code>fullchain.pem</code></td>
+<td>Leaf certificate followed by intermediate certificates.</td>
+</tr>
+<tr>
+<td><code>privkey.pem</code></td>
+<td>The private key that matches the leaf certificate.</td>
+</tr>
+</table>
+<div class="warn">
+  Keep private keys out of notes, chat, and git.
+  A certificate file is public. A matching <code>.key</code> file is secret.
+</div>
+</section>
+
+<section id="store" class="card">
+<h2>Part 11 — Trust stores, Chrome, and a Windows laptop</h2>
+<p>
+A browser does not keep one root CA for each website.
+It keeps a small list of trusted root CAs. Thousands of websites share those same roots.
+</p>
+<pre>Thousands of websites
+   -&gt; many leaf certificates
+   -&gt; fewer intermediate CAs
+   -&gt; even fewer trusted roots
+</pre>
+<pre>Trusted Root A
+   -&gt; Intermediate A1 -&gt; site 1, site 2, site 3, ...
+   -&gt; Intermediate A2 -&gt; site 80, site 81, ...
+
+Trusted Root B
+   -&gt; Intermediate B1 -&gt; other sites
+</pre>
+<p>
+A public trust store is more like hundreds of roots, not thousands of website roots.
+The browser does not ask “Do I have a root named www.google.com?”
+It asks “Does this chain end at a root I already trust?”
+</p>
+
+<h3>Where Chrome keeps those roots</h3>
+<p>
+Chrome does not download a root during each visit.
+The roots are already on the computer before you open the website.
+They come from Chrome’s own root store, and/or the operating system trust store.
+That list is updated when Chrome or the OS is updated.
+It is not fetched from <code>www.google.com</code> or <code>www.example.com</code> at visit time.
+</p>
+<pre>Chrome starts
+  -&gt; load trusted root certificates into memory
+
+You open a website
+  -&gt; server sends leaf + intermediate
+  -&gt; Chrome uses a root that is already in that loaded list
+</pre>
+<p>
+How Chrome finds the right root for one intermediate:
+</p>
+<pre>Intermediate:
+  subject = WR2
+  issuer  = GTS Root R1
+
+Need to verify intermediate WR2
+  issuer name = GTS Root R1
+
+Find certificate:
+  subject = GTS Root R1
+
+Use that certificate's public key
+  to verify WR2's signature
+</pre>
+<p>
+Chrome searches certificates the server just sent, and certificates already in the trust store.
+If that root is trusted, the chain can stop there.
+If that certificate is itself issued by another trusted root, Chrome continues one more step.
+</p>
+<p>
+What Chrome does with roots:
+</p>
+<ul>
+<li>It stores roots for CAs, not for domains.</li>
+<li>It reuses the same small root list for many websites.</li>
+<li>It trusts a root because that root is already in the trust store.</li>
+</ul>
+<p>
+If a server sends a strange root that is not in the trust store, Chrome does not treat that as public trust.
+</p>
+
+<h3>Where to see root CAs on an HP Windows laptop</h3>
+<p>
+The built-in Windows list is in Certificate Manager.
+</p>
+<pre>1. Press Windows key
+2. Type:  certmgr.msc
+3. Press Enter
+4. Open: Trusted Root Certification Authorities
+5. Open: Certificates
+</pre>
+<p>
+That folder is the Windows trust store. Each file there is a root CA certificate, not a website certificate.
+You will see CA names such as DigiCert, GlobalSign, Let's Encrypt / ISRG, and Microsoft.
+You will not see one root named after each website.
+</p>
+<table>
+<tr><th>Place</th><th>What it shows</th></tr>
+<tr>
+<td><code>certmgr.msc</code> → Trusted Root Certification Authorities</td>
+<td>Roots trusted by this Windows user</td>
+</tr>
+<tr>
+<td><code>certlm.msc</code> → Trusted Root Certification Authorities</td>
+<td>Roots trusted by the whole computer</td>
+</tr>
+<tr>
+<td>Chrome / Edge padlock → Connection is secure → Certificate</td>
+<td>The leaf and chain for the site you opened</td>
+</tr>
+</table>
+<p>
+In the browser you usually inspect one website chain.
+In <code>certmgr.msc</code> you inspect the root list already on the laptop.
+</p>
+
+<h3>If you register a new business domain tomorrow</h3>
+<p>
+Your laptop does not need a new root CA for that domain.
+Registering <code>www.mybusiness.com</code> only gives you a domain name.
+It does not create browser trust.
+</p>
+<pre>1. You register mybusiness.com
+2. You generate a key pair for the website
+3. You ask a public CA for a certificate
+   for example Let's Encrypt, DigiCert, Google Trust Services
+4. The CA issues a leaf for www.mybusiness.com
+5. That leaf chains to an intermediate, then to a public root
+6. Your HP laptop already trusts that public root
+</pre>
+<pre>www.mybusiness.com leaf
+   -&gt; public intermediate CA
+   -&gt; public root already in Chrome / Windows
+</pre>
+<p>
+That is the same way Google worked. Google did not put a Google-only root on your laptop.
+Google used a public CA chain that ends at a root your browser already trusts.
+</p>
+<table>
+<tr><th>Event</th><th>Does the laptop need a new root?</th></tr>
+<tr>
+<td>You register a new domain</td>
+<td>No. The laptop reuses roots it already has.</td>
+</tr>
+<tr>
+<td>A public CA issues your website certificate</td>
+<td>No, if that CA already chains to a trusted public root.</td>
+</tr>
+<tr>
+<td>Chrome or Windows is updated and adds or removes roots</td>
+<td>Yes. The trust store itself can change.</td>
+</tr>
+<tr>
+<td>You create your own private lab CA</td>
+<td>Yes, only if you want this laptop to trust your private CA. You would import that root yourself.</td>
+</tr>
+</table>
+<p>
+For a public business website, customers’ laptops stay unchanged.
+Your certificate is made to fit the roots they already have.
+</p>
+</section>
+
+<section id="maintain" class="card">
+<h2>Part 12 — Who maintains public CAs and root CAs</h2>
+<p>
+Public CAs are run by certificate companies. Root trust is maintained by browser and OS vendors.
+Two different jobs:
+</p>
+<table>
+<tr><th>Who</th><th>What they maintain</th></tr>
+<tr>
+<td>Public CA companies</td>
+<td>The CA systems that issue website certificates</td>
+</tr>
+<tr>
+<td>Browser and OS vendors</td>
+<td>The trust stores that decide which roots a laptop accepts</td>
+</tr>
+<tr>
+<td>CA/Browser Forum</td>
+<td>Shared rules that public CAs and browsers follow</td>
+</tr>
+</table>
+
+<h3>Public CA companies</h3>
+<p>
+These organisations run the CAs that sign website certificates:
+</p>
+<pre>Let's Encrypt / ISRG
+DigiCert
+Sectigo
+Google Trust Services
+GlobalSign
+and others
+</pre>
+<p>
+They:
+</p>
+<ul>
+<li>keep CA private keys</li>
+<li>check certificate requests</li>
+<li>issue leaf and intermediate certificates</li>
+<li>publish revocation information</li>
+</ul>
+<p>
+A root CA is usually owned and operated by one of these organisations, or by a parent company.
+</p>
+
+<h3>Browser and OS vendors</h3>
+<p>
+Your HP laptop does not trust a root just because a CA exists.
+Someone must put that root into a trust store. That someone is a vendor program, for example:
+</p>
+<pre>Microsoft Trusted Root Program     -&gt; Windows
+Chrome Root Program                -&gt; Chrome
+Mozilla Root Store                 -&gt; Firefox
+Apple Root Program                 -&gt; macOS / iOS
+</pre>
+<p>
+They decide:
+</p>
+<ul>
+<li>which roots are trusted</li>
+<li>which roots must be removed</li>
+<li>which roots are distrusted after a date</li>
+</ul>
+<pre>CA company  = runs the CA and signs certificates
+Browser/OS  = decides whether your laptop trusts that CA root
+</pre>
+<p>
+If a public CA wants websites to work in Chrome and Windows, it must be accepted by those trust programs.
+</p>
+</section>
+
+<section id="arrive" class="card">
+<h2>Part 13 — How a laptop gets new roots and intermediates</h2>
+<h3>New root CAs</h3>
+<p>
+Roots arrive with software updates, not by visiting websites one by one:
+</p>
+<pre>Windows Update
+Chrome update
+Firefox update
+</pre>
+<p>
+When a new public root is accepted, the vendor adds it to the trust store in an update.
+When a root is retired or compromised, the vendor removes or distrusts it in an update.
+</p>
+<pre>Today:
+  laptop trust store has Root A, Root B, Root C
+
+Later:
+  a new public root is approved
+  Windows / Chrome update installs Root D
+
+After that:
+  websites chaining to Root D can be trusted
+</pre>
+<p>
+Your laptop does not download Root D from <code>www.mybusiness.com</code>.
+</p>
+
+<h3>Intermediate CAs</h3>
+<p>
+A laptop usually does not permanently download every intermediate in the world.
+The normal path is:
+</p>
+<pre>You open a website
+Server sends:
+  leaf certificate
+  intermediate certificate
+Laptop already has:
+  trusted root
+</pre>
+<p>
+The intermediate is delivered during that TLS visit.
+If the server forgot to send the intermediate, the leaf often contains an AIA link.
+The browser may use that link to fetch the missing intermediate.
+</p>
+<table>
+<tr><th>Certificate</th><th>How the laptop usually gets it</th></tr>
+<tr>
+<td>Root</td>
+<td>Already in the trust store, updated by OS or browser.</td>
+</tr>
+<tr>
+<td>Intermediate</td>
+<td>Sent by the website server, or fetched if missing.</td>
+</tr>
+<tr>
+<td>Leaf</td>
+<td>Sent by the website server.</td>
+</tr>
+</table>
+<p>
+The laptop may cache an intermediate for a while.
+It still does not need a full worldwide intermediate list in advance.
+</p>
+</section>
+
+<section id="revoke" class="card">
+<h2>Part 14 — Outdated, compromised, and revoked certificates</h2>
+<h3>Outdated usually means the dates ran out</h3>
+<p>
+Every certificate has:
+</p>
+<pre>Not Before
+Not After
+</pre>
+<p>
+If today is after <code>Not After</code>, the certificate is expired. The browser rejects it.
+This applies to leaf certificates, intermediate certificates, and root certificates.
+A website owner must renew the leaf before it expires.
+A CA must replace intermediates and roots before those expire.
+The laptop does not repair an expired certificate. It simply refuses to trust it.
+</p>
+
+<h3>Expiry and revocation are different</h3>
+<pre>Expired  = the printed end date passed
+Revoked  = the CA cancelled trust early
+</pre>
+<p>
+Revocation is used when:
+</p>
+<ul>
+<li>The private key was stolen.</li>
+<li>The certificate was issued by mistake.</li>
+<li>The website no longer controls that name.</li>
+</ul>
+
+<h3>How revocation is published</h3>
+<table>
+<tr><th>Method</th><th>Beginner meaning</th></tr>
+<tr>
+<td>CRL</td>
+<td>Certificate Revocation List. A signed list of revoked serial numbers, published by the CA.</td>
+</tr>
+<tr>
+<td>OCSP</td>
+<td>Online Certificate Status Protocol. A client asks a responder whether one serial number is still good.</td>
+</tr>
+<tr>
+<td>OCSP stapling</td>
+<td>The server fetches a recent OCSP response and sends it during the TLS handshake, so the client does not have to ask separately.</td>
+</tr>
+</table>
+<p>
+Browsers also keep their own quicker revocation lists, so they do not always wait for a slow download.
+</p>
+
+<h3>What the laptop does on a visit</h3>
+<pre>1. Check dates
+2. Check chain signatures
+3. Check name
+4. Check revocation, if that check is available
+5. If revoked or expired, do not trust the certificate
+</pre>
+<p>
+If a leaf is revoked, that one website certificate stops being trusted.
+If an intermediate is revoked, certificates issued by that intermediate are in trouble.
+If a root is compromised, that is more serious.
+The browser or OS vendor can remove that root from the trust store in an update.
+After that, chains that depend only on that root fail.
+</p>
+<div class="warn">
+  An expired certificate and a revoked certificate are different.
+  Expired means the dates ran out.
+  Revoked means the CA cancelled trust before the end date.
+  A stolen private key is a revocation problem, even if the printed dates still look valid.
+</div>
+</section>
+
+<section id="self" class="card">
+<h2>Part 15 — Self-signed certificates and private CAs</h2>
+<h3>Self-signed certificate</h3>
+<p>
+A self-signed certificate is signed with the same key pair that it contains.
+The issuer and the subject are the same.
+</p>
+<pre>Subject:    my-lab-server
+Issuer:     my-lab-server
+Signature:  made with my-lab-server's own private key
+</pre>
+<p>
+A self-signed certificate can still be useful in a lab, if you copy it to
+the client and choose to trust it. A public browser will not trust it
+automatically, because it is not chained to a public root.
+</p>
+<h3>Private CA</h3>
+<p>
+A company can run its own CA. Devices that install that CA certificate
+will trust certificates issued by it. Public browsers will not, unless
+that CA is in their public trust store.
+</p>
+<table>
+<tr><th>Kind</th><th>Who trusts it by default</th><th>Typical use</th></tr>
+<tr>
+<td>Public CA leaf certificate</td>
+<td>Browsers and operating systems</td>
+<td>Public websites</td>
+</tr>
+<tr>
+<td>Private CA leaf certificate</td>
+<td>Only machines that installed the private root</td>
+<td>Company internal services, labs</td>
+</tr>
+<tr>
+<td>Self-signed certificate</td>
+<td>Only machines that were told to trust that exact certificate</td>
+<td>Local tests, temporary setups</td>
+</tr>
+</table>
+<div class="warn">
+  Clicking through a browser warning means you are choosing to trust a
+  certificate that failed the normal checks.
+  In a lab that can be intentional. On the public internet it is unsafe,
+  because the name and key binding was not proven.
+</div>
+<p>
+Week 8 hands-on will use a lab CA, not a public CA.
+That is the right way to practise generate, inspect, and verify.
+</p>
+<pre>1. Create a lab root CA
+2. Create a lab intermediate CA, signed by the root
+3. Create a lab leaf for a name such as www.week8.lab
+4. Inspect each certificate
+5. Verify the chain: leaf -&gt; intermediate -&gt; root
+</pre>
+<p>
+That is the same shape browsers use, only with your own CA files.
+</p>
+</section>
+
+<section id="google" class="card">
+<h2>Part 16 — Live chain example: www.google.com</h2>
+<p>
+The certificates prove who the server is.
+They do not encrypt the later Google pages by themselves.
+This chain was checked on this machine with OpenSSL.
+</p>
+<pre>0  leaf
+   subject: CN = www.google.com
+   issuer:  Google Trust Services, CN = WR2
+   SAN:     DNS:www.google.com
+   dates:   30 Nov 2026 to 22 Feb 2027
+
+1  intermediate
+   subject: Google Trust Services, CN = WR2
+   issuer:  Google Trust Services LLC, CN = GTS Root R1
+
+2  another CA certificate in the sent chain
+   subject: GTS Root R1
+   issuer:  GlobalSign Root CA
+</pre>
+<p>
+OpenSSL verify result: <code>0 (ok)</code>.
+A real Google visit can be a little longer than the 3-level textbook picture.
+The idea is the same: walk from the leaf up to a trusted root.
+</p>
+<pre>1. You type https://www.google.com
+2. Browser finds the Google server address.
+3. TLS starts.
+   Browser says ClientHello.
+   Server says ServerHello.
+4. Server sends certificates:
+     leaf for www.google.com
+     intermediate WR2
+     and possibly another CA certificate in the chain
+5. Browser builds the chain up to a trusted root
+   already in the trust store.
+6. Browser verifies:
+     leaf signature with WR2 public key
+     WR2 signature with the next CA public key
+     chain reaches a trusted root
+     name is www.google.com
+     dates and uses are valid
+7. Browser still needs proof that this server holds
+   the private key that matches the leaf public key.
+   In TLS, the server signs handshake data.
+   Browser verifies that signature with the leaf public key.
+8. Key exchange happens.
+   This is the Week 6 idea: both sides create session secrets.
+   Those session keys are temporary.
+9. After that, Google pages and your requests are protected
+   with the session keys, using AEAD from Week 4.
+</pre>
+<pre>Trust store root
+      ^
+      |  signature check
+Intermediate CA     &lt;- sent by server
+      ^
+      |  signature check
+Leaf for www.google.com   &lt;- sent by server
+      |
+      |  public key from leaf
+TLS proves the server has the matching private key
+      |
+session keys protect the later data
+</pre>
+</section>
+
+<section id="qa" class="card">
+<h2>Part 17 — Questions asked before this page</h2>
+<p>
+These are the Week 8 questions asked in this study path, with the answers
+kept in the same beginner style.
+</p>
+
+<div class="qa" id="qa1">
+<h3>Q1. How should Week 8 start, with all theory first, then HTML?</h3>
+<p>
+Start from the leftover Week 7 question: whose public key is this?
+Then learn PKI slowly: certificate, CSR, root, intermediate, leaf, chain
+checks, browser trust, names, dates, revocation, and trust stores.
+After that theory, this HTML page was created.
+Hands-on OpenSSL comes after the HTML: generate, inspect, and verify a chain.
+</p>
+</div>
+
+<div class="qa" id="qa2">
+<h3>Q2. What is an intermediate CA and a leaf certificate, and what is their use case?</h3>
+<p>
+A leaf certificate is the ID card of the thing you actually talk to, such as a website.
+It binds a public key to a name such as <code>www.example.com</code>, and it has <code>CA:FALSE</code>.
+</p>
+<p>
+An intermediate CA is the office that does the daily signing work.
+It has <code>CA:TRUE</code>. The root signs the intermediate. The intermediate signs the leaf.
+</p>
+<p>
+Use cases:
+</p>
+<ul>
+<li>Leaf: tells the browser which public key belongs to this website name.</li>
+<li>Intermediate: does daily issuance, so the root key can stay offline, and a compromised intermediate can be revoked without throwing away the root.</li>
+<li>Root: already trusted in the trust store, so the browser has a starting point.</li>
+</ul>
+</div>
+
+<div class="qa" id="qa3">
+<h3>Q3. Why does the server send the intermediate certificate?</h3>
+<p>
+The browser’s trust store mainly holds root CA certificates.
+It does not automatically hold every intermediate CA in the world.
+So the missing piece is usually the intermediate.
+</p>
+<pre>Browser already has:     root
+Server must send:        leaf
+Server should also send: intermediate
+</pre>
+<p>
+If the server sent only the leaf, the browser would have to find the intermediate some other way.
+That is slower and can fail. Sending the intermediate with the leaf is the normal, reliable path.
+The server does not send the website private key.
+The server also does not need to send the root for trust to work.
+Trust in a root comes from the trust store, not from the server saying “please trust this.”
+</p>
+</div>
+
+<div class="qa" id="qa4">
+<h3>Q4. How will the browser have a root certificate for the particular www.example.com domain?</h3>
+<p>
+It does not. There is no root certificate named <code>www.example.com</code>.
+The browser or OS has a trust store: a list of public root CA certificates that this computer already trusts.
+Those roots are for CAs, not for one website.
+</p>
+<pre>www.example.com
+   -&gt; leaf certificate
+   -&gt; intermediate CA
+   -&gt; some trusted root
+</pre>
+<p>
+When you open the site, the browser reads the leaf, follows the issuer names upward, and asks whether this chain ends at any root already in the trust store.
+If the chain ends at an unknown root, the browser does not trust the site, even if the leaf name is correct.
+That is also why a lab self-signed certificate fails in a normal browser.
+</p>
+</div>
+
+<div class="qa" id="qa5">
+<h3>Q5. How will the browser verify that the leaf was signed by the intermediate, and the intermediate was signed by the root?</h3>
+<p>
+This is Week 7 signature verify, used twice or more.
+Each certificate contains certificate data and an issuer signature over that data.
+The verifier uses the issuer’s public key to check that signature.
+</p>
+<pre>Check the leaf:
+  take the intermediate public key
+  verify the leaf signature with that public key
+
+Check the intermediate:
+  take the root public key from the trust store
+  verify the intermediate signature with that public key
+
+Check the root:
+  a public root is usually self-signed
+  the browser asks: is this exact root already in my trust store?
+</pre>
+<p>
+If one leaf byte was changed, the leaf verify fails.
+Names must also line up: leaf issuer equals intermediate subject, and intermediate issuer equals root subject.
+Then the browser still checks SAN, dates, <code>CA:FALSE</code> on the leaf, <code>CA:TRUE</code> on the intermediate, and key usage.
+</p>
+</div>
+
+<div class="qa" id="qa6">
+<h3>Q6. If I type www.google.com, how does all secure communication happen using root CA, intermediate CA, and leaf certificate?</h3>
+<p>
+The certificates prove who the server is. They do not encrypt the later Google pages by themselves.
+On this machine the live chain was:
+</p>
+<pre>leaf www.google.com
+  issued by WR2
+intermediate WR2
+  issued by GTS Root R1
+GTS Root R1
+  issued by GlobalSign Root CA
+verify: 0 (ok)
+SAN: DNS:www.google.com
+dates: 30 Nov 2026 to 22 Feb 2027
+</pre>
+<p>
+After the chain is accepted, TLS still needs proof that the server holds the leaf private key.
+Then key exchange creates temporary session keys.
+Later Google pages are protected with those session keys and AEAD, not with the CA private keys.
+CA private keys were used earlier, when the certificates were issued.
+During the visit, the browser uses CA public keys to check signatures.
+</p>
+</div>
+
+<div class="qa" id="qa7">
+<h3>Q7. How will the browser access a root CA to verify an intermediate, if I open thousands of websites daily?</h3>
+<p>
+Chrome does not keep one root CA for each website.
+It keeps a small list of trusted root CAs. Thousands of websites share those same roots.
+Chrome loads that list when it starts. It does not download a root from each website at visit time.
+For each visit the recipe is the same: the server sends leaf and intermediate, then Chrome walks up until it reaches a root it already trusts.
+</p>
+<pre>Today you open:
+  google.com     -&gt; chain ends at a trusted root
+  wikipedia.org  -&gt; chain ends at a trusted root
+  your bank      -&gt; chain ends at a trusted root
+
+Different leaves.
+Often different intermediates.
+A much smaller set of roots.
+</pre>
+</div>
+
+<div class="qa" id="qa8">
+<h3>Q8. On an HP Windows laptop, where can I see root CAs?</h3>
+<p>
+Open Certificate Manager:
+</p>
+<pre>Windows key -&gt; certmgr.msc -&gt; Trusted Root Certification Authorities -&gt; Certificates
+</pre>
+<p>
+<code>certlm.msc</code> shows the computer-wide list.
+The browser padlock shows one website chain.
+<code>certmgr.msc</code> shows the root list already on the laptop.
+You will see CA names, not one root per website.
+</p>
+</div>
+
+<div class="qa" id="qa9">
+<h3>Q9. If I register a new business domain tomorrow, how will my laptop have a root CA?</h3>
+<p>
+The laptop already has public roots. A new domain does not add a new root.
+You get a certificate from a public CA. That leaf chains to an intermediate, then to a public root the laptop already trusts.
+Customers’ laptops stay unchanged. Your certificate is made to fit the roots they already have.
+A new root appears on the laptop only when Windows or the browser is updated, or when you import a private lab root yourself.
+</p>
+</div>
+
+<div class="qa" id="qa10">
+<h3>Q10. Who maintains this public CA and root CA?</h3>
+<p>
+Public CA companies run the CA systems: Let's Encrypt / ISRG, DigiCert, Sectigo, Google Trust Services, GlobalSign, and others.
+They keep CA private keys, check requests, issue certificates, and publish revocation information.
+Browser and OS vendors maintain the trust stores: Microsoft, Chrome, Mozilla, and Apple.
+They decide which roots a laptop accepts, which roots must be removed, and which roots are distrusted after a date.
+CA/Browser Forum writes shared rules that public CAs and browsers follow.
+</p>
+<pre>CA company  = runs the CA and signs certificates
+Browser/OS  = decides whether your laptop trusts that CA root
+</pre>
+</div>
+
+<div class="qa" id="qa11">
+<h3>Q11. How does my laptop download a new intermediate CA and a new root CA?</h3>
+<p>
+New roots arrive with OS or browser updates, such as Windows Update or a Chrome update.
+The laptop does not download a new root from a website just because that website is new.
+Intermediates usually arrive during the TLS visit: the server sends the leaf and the intermediate.
+If the intermediate is missing, the browser may fetch it using the AIA link in the leaf.
+The laptop may cache an intermediate. It does not need every intermediate in the world in advance.
+</p>
+<table>
+<tr><th>Certificate</th><th>How it usually arrives</th></tr>
+<tr><td>Root</td><td>Already in the trust store; updated by OS or browser</td></tr>
+<tr><td>Intermediate</td><td>Sent by the website, or fetched if missing</td></tr>
+<tr><td>Leaf</td><td>Sent by the website</td></tr>
+</table>
+</div>
+
+<div class="qa" id="qa12">
+<h3>Q12. How is a certificate handled if it is outdated, compromised, or revoked?</h3>
+<p>
+Outdated usually means the dates ran out. The browser checks <code>Not Before</code> and <code>Not After</code> and rejects an expired certificate.
+Compromised or otherwise cancelled early is a revocation problem.
+The CA publishes the bad serial number with a CRL, OCSP, or OCSP stapling.
+Browsers may also keep their own quicker revocation lists.
+If a leaf is revoked, that website certificate stops being trusted.
+If an intermediate is revoked, certificates under that intermediate are in trouble.
+If a root is compromised, vendors can remove that root from the trust store in an update.
+A stolen private key needs revocation even if the printed dates still look valid.
+</p>
+</div>
+</section>
+
+<section id="later" class="card">
+<h2>Part 18 — Week 8 hands-on: generate and inspect</h2>
+<p>
+This page is the Week 8 theory. The first practical session generates a lab PKI and inspects the certificates.
+Chain verify comes after that.
+</p>
+<pre>cd src/Week8
+make
+</pre>
+<p>
+That runs <code>01_generate_certs.sh</code>, then <code>02_inspect_certs.sh</code>.
+The lab creates:
+</p>
+<ul>
+<li>a self-signed root: Week8 Lab Root CA</li>
+<li>an intermediate signed by the root: Week8 Lab Intermediate CA</li>
+<li>a leaf signed by the intermediate: www.week8.lab</li>
+</ul>
+<p>
+The beginner walkthrough is
+<a href="Week8_Generate_Inspect_Notes.html">Week8_Generate_Inspect_Notes.html</a>.
+</p>
+<p>
+These read-only commands only display a public certificate. They do not change a server.
+</p>
+<pre>openssl x509 -in lab/leaf.crt -noout -text
+</pre>
+<p>
+Look for Subject, Issuer, Validity, Public Key, SAN, and the signature algorithm.
+To see the certificate a public website sends:
+</p>
+<pre>openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null
+</pre>
+<p>
+<code>s_client</code> prints the chain the server sent, then the verify result.
+To print only the leaf certificate dates and names:
+</p>
+<pre>openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null \
+  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+</pre>
+<div class="note">
+  Keep private keys out of notes, chat, and git.
+  Pre-study theory also remains in
+  <a href="../Week7/Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
+  Study notes for this week are in
+  <a href="Notes.txt">Notes.txt</a>.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 19 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What problem does PKI solve?</td>
+<td>It binds a public key to a name, so a verifier knows whose key it is.</td>
+</tr>
+<tr>
+<td>What is a certificate?</td>
+<td>A signed public document that contains a name, a public key, dates, and usage rules.</td>
+</tr>
+<tr>
+<td>Does a certificate contain the private key?</td>
+<td>No. The private key stays with the owner.</td>
+</tr>
+<tr>
+<td>What is a CA?</td>
+<td>An issuer that signs certificates.</td>
+</tr>
+<tr>
+<td>What is a root CA?</td>
+<td>A trust anchor. Its certificate is self-signed and stored in the trust store.</td>
+</tr>
+<tr>
+<td>What is an intermediate CA?</td>
+<td>A CA signed by the root, used to issue leaf certificates.</td>
+</tr>
+<tr>
+<td>What is a leaf certificate?</td>
+<td>The end certificate, such as a website certificate. It should not be a CA.</td>
+</tr>
+<tr>
+<td>Why does the server send the intermediate?</td>
+<td>The browser usually already has the root, and usually does not already have the intermediate.</td>
+</tr>
+<tr>
+<td>Does the browser have a root named www.example.com?</td>
+<td>No. It has roots for CAs. Websites share those CA roots.</td>
+</tr>
+<tr>
+<td>How is a chain checked?</td>
+<td>Verify each signature up to a trusted root, and also check dates, names, and CA flags.</td>
+</tr>
+<tr>
+<td>How can Chrome check thousands of websites?</td>
+<td>Many leaves share fewer intermediates and an even smaller set of trusted roots.</td>
+</tr>
+<tr>
+<td>Where do Windows roots live?</td>
+<td><code>certmgr.msc</code> → Trusted Root Certification Authorities.</td>
+</tr>
+<tr>
+<td>Does a new business domain need a new laptop root?</td>
+<td>No. Get a certificate from a public CA that already chains to a trusted root.</td>
+</tr>
+<tr>
+<td>Who runs public CAs?</td>
+<td>CA companies. Browser and OS vendors decide which roots a laptop trusts.</td>
+</tr>
+<tr>
+<td>How do new roots arrive?</td>
+<td>OS and browser updates.</td>
+</tr>
+<tr>
+<td>How do intermediates arrive?</td>
+<td>Mostly from the website during TLS.</td>
+</tr>
+<tr>
+<td>What is the difference between expired and revoked?</td>
+<td>Expired means the dates ran out. Revoked means the CA cancelled trust early.</td>
+</tr>
+<tr>
+<td>What do CRL and OCSP do?</td>
+<td>They report certificates that were revoked before the end date.</td>
+</tr>
+<tr>
+<td>Why do certificates exist for HTTPS?</td>
+<td>So the browser can authenticate the named server before trusting the encrypted session.</td>
+</tr>
+</table>
+<div class="note">
+  <strong>Study sequence:</strong>
+  public key alone is not identity → certificate binds key to a name →
+  CA signs that binding → chain walks leaf to intermediate to trusted root →
+  browser checks names, dates, and signatures →
+  server proves it holds the private key →
+  TLS session keys then protect the traffic.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 8 PKI Notes • Certificates, CAs, trust stores, revocation, and the Week 8 questions
+</footer>
+
+</body>
+</html>

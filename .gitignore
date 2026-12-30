@@ -9,6 +9,9 @@
 !*.h
 !*.html
 !*.txt
+!Makefile
+!*.sh
+!*.cnf
 
 # Generated wolfSSL build headers
 thirdparty/wolfssl-5.9.2/config.h
