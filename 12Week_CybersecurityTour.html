@@ -263,7 +263,8 @@
         Week 7 has RSA signatures, ECDSA on P-256, and the Ed25519 review.
         Week 8 theory notes are ready. Generate and inspect certificates are ready.
         Chain verify is still ahead.
-        Weeks 9 to 12 are still ahead.
+        Week 9 TLS 1.2 theory notes are ready. The TLS 1.2 lab comes after that theory.
+        Weeks 10 to 12 are still ahead.
       </p>
       <p>
         Weekly CIA review:
@@ -320,7 +321,7 @@
           <tr>
             <td>Week 9</td>
             <td>TLS 1.2</td>
-            <td>Planned</td>
+            <td>Theory ready. Handshake lab still ahead</td>
           </tr>
           <tr>
             <td>Week 10</td>
@@ -754,7 +755,7 @@
 
       <div class="week">
         <h3>Week 9: TLS 1.2</h3>
-        <div class="status status-next">Planned</div>
+        <div class="status status-next">Theory ready</div>
         <p><strong>Job:</strong> Follow every handshake message that starts a TLS 1.2 session.</p>
         <p><strong>Topics:</strong> TLS architecture and handshake process.</p>
         <p><strong>Learn:</strong></p>
@@ -762,14 +763,23 @@
           <li>ClientHello</li>
           <li>ServerHello</li>
           <li>Certificate</li>
-          <li>Key Exchange</li>
+          <li>ServerKeyExchange and ClientKeyExchange</li>
+          <li>ChangeCipherSpec</li>
           <li>Finished messages</li>
+        </ul>
+        <p><strong>Theory pages:</strong></p>
+        <ul>
+          <li><a href="src/Week9/Week9_TLS12_Notes.html"><code>Week9_TLS12_Notes.html</code></a> — Week 9 beginner TLS 1.2 theory</li>
+          <li>Week 9 notes: <a href="src/Week9/Notes.txt"><code>src/Week9/Notes.txt</code></a></li>
         </ul>
         <p><strong>Hands-on:</strong></p>
         <ul>
           <li>Capture traffic with Wireshark</li>
           <li>Analyze a TLS handshake</li>
         </ul>
+        <p>
+          The OpenSSL handshake lab comes after this theory.
+        </p>
         <p><strong>Outcome:</strong> Understand every message in a TLS 1.2 handshake.</p>
       </div>
 
@@ -919,6 +929,7 @@
         Week 7 has RSA signatures, ECDSA on P-256, and EdDSA / Ed25519.
         Week 8 theory notes are in src/Week8. Generate and inspect are ready.
         Chain verify is still ahead.
+        Week 9 TLS 1.2 theory notes are in src/Week9. The handshake lab comes after that theory.
       </p>
     </footer>
   </div>

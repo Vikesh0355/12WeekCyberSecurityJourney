@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 9 - TLS 1.2 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 9 — TLS 1.2 explained slowly</h1>
+  <p>A beginner page for TLS architecture, the TLS 1.2 handshake messages, session keys, Finished, and what a watcher can still see</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 9</div>
+  <div class="tag">TLS 1.2</div>
+  <div class="tag">Handshake</div>
+  <div class="tag">ECDHE</div>
+  <div class="tag">Certificates</div>
+  <div class="tag">Finished</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Week 8 already bound a public key to a website name.
+    Week 9 shows how a live visit uses that binding, then creates session keys,
+    then protects later traffic.
+    This page is the Week 9 theory.
+    The OpenSSL handshake lab comes after this theory.
+    Study notes are also in
+    <a href="Notes.txt">Notes.txt</a>.
+    Week 8 theory remains in
+    <a href="../Week8/Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#start">Part 1 — Week 9 starts from the Week 8 leftover</a></li>
+      <li><a href="#what">Part 2 — What TLS is</a></li>
+      <li><a href="#weeks">Part 3 — How earlier weeks appear inside TLS</a></li>
+      <li><a href="#layers">Part 4 — Record layer, handshake, and application data</a></li>
+      <li><a href="#version">Part 5 — Why this week studies TLS 1.2</a></li>
+      <li><a href="#suite">Part 6 — Cipher suites</a></li>
+      <li><a href="#order">Part 7 — Full TLS 1.2 ECDHE message order</a></li>
+      <li><a href="#hello">Part 8 — ClientHello and ServerHello</a></li>
+      <li><a href="#cert">Part 9 — Certificate</a></li>
+      <li><a href="#ske">Part 10 — ServerKeyExchange and ServerHelloDone</a></li>
+      <li><a href="#cke">Part 11 — ClientKeyExchange</a></li>
+      <li><a href="#keys">Part 12 — How session keys are made</a></li>
+      <li><a href="#finished">Part 13 — ChangeCipherSpec and Finished</a></li>
+      <li><a href="#app">Part 14 — Application Data</a></li>
+      <li><a href="#rsa">Part 15 — Classic RSA key transport, a short contrast</a></li>
+      <li><a href="#see">Part 16 — What a watcher can still see</a></li>
+      <li><a href="#later">Part 17 — Hands-on comes after this theory</a></li>
+      <li><a href="#revision">Part 18 — Quick revision</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="start" class="card">
+<h2>Part 1 — Week 9 starts from the Week 8 leftover</h2>
+<p>
+Week 8 answers:
+</p>
+<pre>Whose public key is this, and why can I trust that binding?</pre>
+<p>
+A certificate chain can prove that a public key belongs to
+<code>www.example.com</code>.
+A live visit still needs more than that file check.
+</p>
+<p>
+The leftover questions after PKI are:
+</p>
+<pre>How does the browser know it is talking to the real server right now?
+How do both sides get the same secret keys for this visit?
+How is the later web page hidden and checked for change?
+How can both sides tell that nobody changed the handshake?</pre>
+<p>
+TLS answers those questions.
+TLS is the protocol behind HTTPS.
+</p>
+<div class="note">
+  The main idea of Week 9: follow every TLS 1.2 handshake message.
+  Identity comes first. Session keys come next. Protected data comes last.
+</div>
+<p>
+Week 9 job from the roadmap:
+</p>
+<ul>
+<li>Follow every handshake message that starts a TLS 1.2 session.</li>
+<li>Understand TLS architecture and the handshake process.</li>
+<li>Understand every message in a TLS 1.2 handshake.</li>
+</ul>
+</section>
+
+<section id="what" class="card">
+<h2>Part 2 — What TLS is</h2>
+<p>
+TLS means Transport Layer Security.
+It sits between an application, such as a browser, and TCP.
+The application gives TLS readable bytes.
+TLS sends protected records on the network.
+</p>
+<pre>Browser
+  -> HTTP request, still readable inside the browser
+TLS
+  -> handshake first, then protected records
+TCP / IP
+  -> packets on the network
+</pre>
+<p>
+A TLS visit has two large stages.
+</p>
+<table>
+<tr><th>Stage</th><th>Job</th><th>What you will watch</th></tr>
+<tr>
+<td>Handshake</td>
+<td>Agree algorithms, check identity, create session keys</td>
+<td>ClientHello, ServerHello, Certificate, key exchange, Finished</td>
+</tr>
+<tr>
+<td>Application data</td>
+<td>Hide and authenticate later bytes</td>
+<td>Encrypted records after both Finished messages</td>
+</tr>
+</table>
+<p>
+Keep these three TLS jobs apart.
+</p>
+<table>
+<tr><th>Job</th><th>Question it answers</th><th>Earlier week</th></tr>
+<tr>
+<td>Identity</td>
+<td>Is this the named website, and does it hold the matching private key?</td>
+<td>Week 7 signatures and Week 8 certificates</td>
+</tr>
+<tr>
+<td>Key agreement</td>
+<td>How do both sides get the same session keys without sending those keys?</td>
+<td>Week 6 key exchange</td>
+</tr>
+<tr>
+<td>Protected data</td>
+<td>How are later bytes hidden and checked for change?</td>
+<td>Week 4 AEAD</td>
+</tr>
+</table>
+<p>
+Encryption without identity still lets a middle person sit in the path.
+TLS therefore authenticates the server, then creates keys, then protects data.
+</p>
+</section>
+
+<section id="weeks" class="card">
+<h2>Part 3 — How earlier weeks appear inside TLS</h2>
+<p>
+TLS is a protocol that uses the earlier crypto pieces together.
+Each week still has its own job. TLS is the place where those jobs meet.
+</p>
+<table>
+<tr><th>Earlier week</th><th>What it built</th><th>Where TLS 1.2 uses it</th></tr>
+<tr>
+<td>Week 1 Hash</td>
+<td>SHA-256 fingerprint</td>
+<td>Handshake transcript hash, Finished, suite names that mention SHA-256</td>
+</tr>
+<tr>
+<td>Week 2 Encrypt</td>
+<td>AES hides bytes</td>
+<td>Older TLS 1.2 suites used AES-CBC. Modern suites still use AES.</td>
+</tr>
+<tr>
+<td>Week 3 MAC</td>
+<td>Keyed integrity tag</td>
+<td>Older TLS 1.2 suites used a separate MAC after encryption.</td>
+</tr>
+<tr>
+<td>Week 4 AEAD</td>
+<td>AES-GCM hides and authenticates together</td>
+<td>Finished and later application data in the main Week 9 path</td>
+</tr>
+<tr>
+<td>Week 5 Public keys</td>
+<td>RSA and ECC key pairs</td>
+<td>The public key inside the leaf certificate</td>
+</tr>
+<tr>
+<td>Week 6 Key exchange</td>
+<td>Both sides compute one shared secret</td>
+<td>ECDHE in ServerKeyExchange and ClientKeyExchange</td>
+</tr>
+<tr>
+<td>Week 7 Signatures</td>
+<td>Private key signs, public key verifies</td>
+<td>The server signs handshake data with the leaf private key</td>
+</tr>
+<tr>
+<td>Week 8 PKI</td>
+<td>Certificate binds a public key to a name</td>
+<td>The Certificate message and the chain check</td>
+</tr>
+</table>
+<div class="note">
+  Week 6 already said: unauthenticated key exchange does not prove who the
+  other side is. TLS is the later protocol that authenticates the public values.
+</div>
+</section>
+
+<section id="layers" class="card">
+<h2>Part 4 — Record layer, handshake, and application data</h2>
+<p>
+TLS does not send one giant blob.
+It sends records.
+Each record has a type, a version, a length, and a payload.
+</p>
+<table>
+<tr><th>Record type</th><th>Beginner meaning</th></tr>
+<tr>
+<td>Handshake</td>
+<td>Hello messages, certificates, key exchange, Finished</td>
+</tr>
+<tr>
+<td>ChangeCipherSpec</td>
+<td>The next records from this side will use the new keys</td>
+</tr>
+<tr>
+<td>Application Data</td>
+<td>The real HTTP or other application bytes, after the handshake</td>
+</tr>
+<tr>
+<td>Alert</td>
+<td>A warning or a fatal error, such as a failed check</td>
+</tr>
+</table>
+<p>
+Early handshake records travel in the clear.
+A watcher can read ClientHello, ServerHello, and Certificate.
+Later records, starting with Finished, travel protected.
+</p>
+<pre>clear records:
+  ClientHello
+  ServerHello
+  Certificate
+  ServerKeyExchange
+  ServerHelloDone
+  ClientKeyExchange
+
+then ChangeCipherSpec
+
+protected records:
+  Finished
+  later Application Data
+</pre>
+<p>
+The record layer is the outer envelope.
+Handshake messages are one kind of content inside that envelope.
+Application data is another kind of content inside that envelope.
+</p>
+</section>
+
+<section id="version" class="card">
+<h2>Part 5 — Why this week studies TLS 1.2</h2>
+<p>
+This programme splits TLS into two weeks.
+</p>
+<table>
+<tr><th>Week</th><th>Version</th><th>Job</th></tr>
+<tr>
+<td>Week 9</td>
+<td>TLS 1.2</td>
+<td>Follow every handshake message in the older, longer handshake</td>
+</tr>
+<tr>
+<td>Week 10</td>
+<td>TLS 1.3</td>
+<td>See the shorter handshake, encrypted handshake messages, and the newer key schedule</td>
+</tr>
+</table>
+<p>
+TLS 1.2 is still useful to study first.
+Its messages are easier to name one by one.
+Many labs, appliances, and older servers still speak TLS 1.2.
+</p>
+<p>
+A modern browser or OpenSSL client often prefers TLS 1.3.
+If a later lab forgets to force TLS 1.2, the capture can show TLS 1.3 messages
+and the Week 9 names will not match.
+</p>
+<div class="warn">
+  Week 9 rule for later labs: force TLS 1.2.
+  TLS 1.3 comparison belongs to Week 10.
+</div>
+<p>
+TLS 1.2 still has more than one handshake shape.
+The main path on this page is:
+</p>
+<pre>TLS 1.2
+ECDHE key exchange
+RSA leaf certificate
+AES-GCM protection</pre>
+<p>
+That path uses the Week 8 lab certificates, because those certificates
+contain RSA keys.
+</p>
+</section>
+
+<section id="suite" class="card">
+<h2>Part 6 — Cipher suites</h2>
+<p>
+A cipher suite is one agreed package of algorithms for this visit.
+The client offers a list.
+The server chooses one suite from that list.
+</p>
+<p>
+A typical TLS 1.2 suite name is:
+</p>
+<pre>TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256</pre>
+<p>
+OpenSSL often prints the shorter form:
+</p>
+<pre>ECDHE-RSA-AES128-GCM-SHA256</pre>
+<table>
+<tr><th>Part</th><th>Meaning</th></tr>
+<tr>
+<td>ECDHE</td>
+<td>Ephemeral elliptic-curve Diffie-Hellman. Both sides make a fresh key pair for this visit.</td>
+</tr>
+<tr>
+<td>RSA</td>
+<td>The leaf certificate public key is RSA. The server signs with the matching RSA private key.</td>
+</tr>
+<tr>
+<td>AES128</td>
+<td>AES with a 128-bit key protects later records.</td>
+</tr>
+<tr>
+<td>GCM</td>
+<td>AES-GCM, the Week 4 authenticated encryption mode.</td>
+</tr>
+<tr>
+<td>SHA256</td>
+<td>SHA-256 is used in the TLS 1.2 PRF and handshake hash for this suite.</td>
+</tr>
+</table>
+<p>
+PRF means pseudorandom function.
+TLS 1.2 uses the PRF to turn secrets and random values into the master secret
+and the session keys.
+</p>
+<p>
+If the leaf certificate used ECDSA instead of RSA, the suite name would say
+<code>ECDHE_ECDSA</code>.
+The Week 8 lab leaf is RSA, so ECDHE-RSA is the matching local path.
+</p>
+</section>
+
+<section id="order" class="card">
+<h2>Part 7 — Full TLS 1.2 ECDHE message order</h2>
+<p>
+The roadmap names ClientHello, ServerHello, Certificate, Key Exchange,
+and Finished.
+A full TLS 1.2 ECDHE handshake has this longer list.
+</p>
+<pre>Client -&gt; Server   ClientHello
+Server -&gt; Client   ServerHello
+Server -&gt; Client   Certificate
+Server -&gt; Client   ServerKeyExchange
+Server -&gt; Client   ServerHelloDone
+Client -&gt; Server   ClientKeyExchange
+Client -&gt; Server   ChangeCipherSpec
+Client -&gt; Server   Finished
+Server -&gt; Client   ChangeCipherSpec
+Server -&gt; Client   Finished
+both ways          Application Data</pre>
+<p>
+The server often sends its first messages together:
+ServerHello, Certificate, ServerKeyExchange, ServerHelloDone.
+That group is called the server flight.
+</p>
+<table>
+<tr><th>Message</th><th>Who sends it</th><th>Main job</th></tr>
+<tr>
+<td>ClientHello</td>
+<td>Client</td>
+<td>Start the visit and offer version, random, suites, and SNI</td>
+</tr>
+<tr>
+<td>ServerHello</td>
+<td>Server</td>
+<td>Choose version, random, and one cipher suite</td>
+</tr>
+<tr>
+<td>Certificate</td>
+<td>Server</td>
+<td>Send leaf and intermediate certificates</td>
+</tr>
+<tr>
+<td>ServerKeyExchange</td>
+<td>Server</td>
+<td>Send a fresh ECDHE public value and a signature</td>
+</tr>
+<tr>
+<td>ServerHelloDone</td>
+<td>Server</td>
+<td>Say that the server’s first flight is finished</td>
+</tr>
+<tr>
+<td>ClientKeyExchange</td>
+<td>Client</td>
+<td>Send the client ECDHE public value</td>
+</tr>
+<tr>
+<td>ChangeCipherSpec</td>
+<td>Each side</td>
+<td>Switch on the new keys</td>
+</tr>
+<tr>
+<td>Finished</td>
+<td>Each side</td>
+<td>Prove the handshake transcript and the new keys</td>
+</tr>
+<tr>
+<td>Application Data</td>
+<td>Each side</td>
+<td>Carry the real application bytes</td>
+</tr>
+</table>
+<p>
+A normal HTTPS visit uses server authentication.
+The client checks the server.
+The server usually does not ask the browser for a client certificate.
+Client certificates exist, and they add extra messages.
+Those extra messages stay outside the main Week 9 path.
+</p>
+</section>
+
+<section id="hello" class="card">
+<h2>Part 8 — ClientHello and ServerHello</h2>
+<h3>ClientHello</h3>
+<p>
+The client speaks first.
+ClientHello is an offer, plus some fresh random bytes.
+</p>
+<p>
+Important ClientHello fields:
+</p>
+<ul>
+<li><strong>Version.</strong> For this week, TLS 1.2.</li>
+<li><strong>Client random.</strong> 32 fresh bytes. They help make this visit unique.</li>
+<li><strong>Session id.</strong> Used if the client tries to resume an earlier session.</li>
+<li><strong>Cipher suites.</strong> The list the client is willing to use.</li>
+<li><strong>Extensions.</strong> Extra fields. SNI is the important one for websites.</li>
+</ul>
+<p>
+SNI means Server Name Indication.
+One IP address can host many websites.
+The client puts the website name in ClientHello, so the server can choose
+the matching certificate.
+</p>
+<pre>ClientHello
+  version: TLS 1.2
+  client random: 32 bytes
+  cipher suites: ECDHE-RSA-AES128-GCM-SHA256 and others
+  SNI: www.example.com</pre>
+<h3>ServerHello</h3>
+<p>
+The server answers with choices.
+</p>
+<ul>
+<li><strong>Version.</strong> TLS 1.2 for this week.</li>
+<li><strong>Server random.</strong> 32 fresh bytes from the server.</li>
+<li><strong>Cipher suite.</strong> One suite from the client list.</li>
+<li><strong>Session id.</strong> The server’s session value, if used.</li>
+</ul>
+<p>
+After ServerHello, both sides know which algorithms this visit will use.
+They still need certificates, key exchange, and Finished before application
+data can start.
+</p>
+<div class="note">
+  The two randoms matter later.
+  They go into key derivation and into the ServerKeyExchange signature.
+  A replayed old handshake does not match a new pair of randoms.
+</div>
+</section>
+
+<section id="cert" class="card">
+<h2>Part 9 — Certificate</h2>
+<p>
+After ServerHello, the server sends the Certificate message.
+That message carries a chain, usually:
+</p>
+<pre>leaf certificate
+intermediate CA certificate</pre>
+<p>
+The client already has trusted root certificates in its trust store.
+The server does not need to send the root.
+The server never sends the leaf private key.
+</p>
+<p>
+The client then does the Week 8 checks:
+</p>
+<ul>
+<li>dates are valid</li>
+<li>SAN contains the website name from this visit</li>
+<li>leaf is not a CA</li>
+<li>intermediate is allowed to be a CA</li>
+<li>leaf signature verifies with the intermediate public key</li>
+<li>intermediate signature verifies with a trusted root public key</li>
+<li>revocation, if that check is required</li>
+</ul>
+<p>
+Week 8 already separated two jobs.
+Keep them apart again here.
+</p>
+<table>
+<tr><th>Check</th><th>Key used</th><th>Question</th></tr>
+<tr>
+<td>Chain signatures</td>
+<td>CA public keys</td>
+<td>Did a trusted CA path issue this leaf?</td>
+</tr>
+<tr>
+<td>TLS server proof</td>
+<td>Leaf public key</td>
+<td>Does this server hold the matching private key?</td>
+</tr>
+</table>
+<p>
+The Certificate message completes the first check.
+The second check happens in ServerKeyExchange, when the server signs
+handshake data with the leaf private key.
+</p>
+<div class="warn">
+  A valid certificate is a public file.
+  Anyone can copy the certificate bytes.
+  The live proof is the later private-key signature, plus the Finished check.
+</div>
+</section>
+
+<section id="ske" class="card">
+<h2>Part 10 — ServerKeyExchange and ServerHelloDone</h2>
+<h3>ServerKeyExchange</h3>
+<p>
+In the ECDHE path, the server now sends ServerKeyExchange.
+This message carries a fresh ECDHE public value for this visit.
+</p>
+<p>
+The server also signs handshake data with the leaf private key.
+The signed data includes:
+</p>
+<ul>
+<li>client random</li>
+<li>server random</li>
+<li>the server ECDHE parameters and public value</li>
+</ul>
+<p>
+The client verifies that signature with the leaf public key from the certificate.
+If the signature is good, the client knows:
+</p>
+<pre>This server holds the private key that matches the leaf certificate.
+This ECDHE public value belongs to this handshake, with these two randoms.</pre>
+<p>
+That is the Week 7 signature, used inside a live TLS visit.
+The signed bytes are handshake bytes, not a web page.
+</p>
+<h3>ServerHelloDone</h3>
+<p>
+ServerHelloDone is a short message.
+It means: the server has finished its first flight.
+The client may now send ClientKeyExchange.
+</p>
+<p>
+ServerHelloDone carries no key material.
+Its job is to mark the end of the server’s opening messages.
+</p>
+</section>
+
+<section id="cke" class="card">
+<h2>Part 11 — ClientKeyExchange</h2>
+<p>
+The client now sends ClientKeyExchange.
+In the ECDHE path, this message carries the client’s fresh ECDHE public value.
+</p>
+<pre>Server already sent: server ECDHE public value
+Client now sends:    client ECDHE public value
+
+Server computes: own private ECDHE key + client public value
+Client computes: own private ECDHE key + server public value
+
+Both sides get the same shared secret.</pre>
+<p>
+This is Week 6 again.
+The shared secret is computed on both sides.
+The shared secret is never sent.
+</p>
+<p>
+The client public value itself travels in the clear.
+A watcher can copy that public value.
+A watcher still cannot compute the shared secret, because the watcher
+does not have either private ECDHE key.
+</p>
+<p>
+After ClientKeyExchange, both sides have enough material to derive
+the master secret and the session keys.
+</p>
+</section>
+
+<section id="keys" class="card">
+<h2>Part 12 — How session keys are made</h2>
+<p>
+TLS 1.2 does not use the raw ECDHE shared secret as an AES key.
+It derives several secrets, in order.
+</p>
+<pre>ECDHE shared secret
+  = premaster secret
+
+premaster secret
+  + client random
+  + server random
+  -> master secret
+
+master secret
+  + client random
+  + server random
+  -> key block
+
+key block
+  -> client write key
+  -> server write key
+  -> client write IV
+  -> server write IV</pre>
+<p>
+Beginner meaning of those names:
+</p>
+<table>
+<tr><th>Name</th><th>Meaning</th></tr>
+<tr>
+<td>Premaster secret</td>
+<td>The ECDHE shared secret for this visit</td>
+</tr>
+<tr>
+<td>Master secret</td>
+<td>A 48-byte secret mixed with both randoms</td>
+</tr>
+<tr>
+<td>Key block</td>
+<td>The bytes that are split into the actual traffic keys and IVs</td>
+</tr>
+<tr>
+<td>Write key</td>
+<td>The AES key used by one side to protect records</td>
+</tr>
+<tr>
+<td>Write IV</td>
+<td>The starting nonce material for AES-GCM records</td>
+</tr>
+</table>
+<p>
+The client write key protects records sent by the client.
+The server write key protects records sent by the server.
+Each side therefore has two directions, with separate keys.
+</p>
+<p>
+The master secret and the session keys stay on the two machines.
+They never appear in ClientKeyExchange or in any other handshake message.
+</p>
+<div class="note">
+  Week 6 used HKDF after ECDH in the local C demos.
+  TLS 1.2 uses its own PRF for this derivation.
+  The idea is the same: a shared secret becomes traffic keys.
+  The exact TLS 1.2 function is the PRF, not the Week 6 HKDF demo.
+</div>
+<p>
+Because ECDHE keys are fresh for the visit, a later stolen leaf private key
+does not open old recorded ECDHE sessions.
+That property is forward secrecy.
+The leaf private key still matters, because it authenticates the handshake.
+It is not the long-term key that encrypts the page.
+</p>
+</section>
+
+<section id="finished" class="card">
+<h2>Part 13 — ChangeCipherSpec and Finished</h2>
+<h3>ChangeCipherSpec</h3>
+<p>
+After both sides can compute the session keys, each side sends
+ChangeCipherSpec.
+This is a small record.
+It means:
+</p>
+<pre>From the next record onward, I will protect data with the new keys.</pre>
+<p>
+ChangeCipherSpec itself is not encrypted with those new keys.
+It is a switch signal.
+The next record from that side is Finished, and Finished is protected.
+</p>
+<h3>Finished</h3>
+<p>
+Finished is a handshake message with a special job.
+It proves two things at once:
+</p>
+<ul>
+<li>this side knows the new master secret</li>
+<li>this side saw the same handshake messages as the other side</li>
+</ul>
+<p>
+Each side hashes the handshake messages seen so far.
+That hash is the handshake transcript.
+Finished then uses the master secret and that transcript to make a verify value.
+</p>
+<pre>handshake messages so far
+  -> transcript hash
+
+master secret + transcript hash
+  -> Finished verify data</pre>
+<p>
+The other side recomputes the same Finished value and compares it.
+If a middle person changed ClientHello, the cipher suite, the certificate,
+or a key-exchange public value, the transcripts differ and Finished fails.
+</p>
+<p>
+The client usually sends Finished first.
+The server checks it, then sends its own ChangeCipherSpec and Finished.
+After both Finished messages succeed, the handshake is complete.
+</p>
+<div class="note">
+  Finished is the first end-to-end integrity check of the whole handshake.
+  Certificate checks and the ServerKeyExchange signature are earlier checks.
+  Finished is the check that binds all of those messages together.
+</div>
+</section>
+
+<section id="app" class="card">
+<h2>Part 14 — Application Data</h2>
+<p>
+After the handshake, the browser can send the real HTTP request.
+Those bytes travel as Application Data records.
+</p>
+<pre>GET / HTTP/1.1
+Host: www.example.com</pre>
+<p>
+TLS protects those records with the session keys.
+In the main Week 9 path, that protection is AES-GCM:
+confidentiality, integrity, and authentication together.
+</p>
+<p>
+The HTTP request is readable in the browser.
+On the network, a watcher sees TLS records, not the request text.
+</p>
+<p>
+The server’s HTTP response also travels as Application Data.
+The same session keys protect the reply, using the server write key.
+</p>
+<p>
+The padlock in a browser means:
+</p>
+<ul>
+<li>the named server was authenticated</li>
+<li>the connection is protected</li>
+</ul>
+<p>
+The padlock does not mean the website content is honest.
+A trusted name can still serve a harmful page.
+</p>
+</section>
+
+<section id="rsa" class="card">
+<h2>Part 15 — Classic RSA key transport, a short contrast</h2>
+<p>
+TLS 1.2 also has an older RSA key-transport handshake.
+That path is useful as a contrast, after the ECDHE path is clear.
+</p>
+<p>
+Classic RSA order, shortened:
+</p>
+<pre>ClientHello
+ServerHello
+Certificate
+ServerHelloDone
+ClientKeyExchange
+ChangeCipherSpec
+Finished
+ChangeCipherSpec
+Finished</pre>
+<p>
+This older path has no ServerKeyExchange.
+The client creates a premaster secret and encrypts it with the leaf RSA
+public key.
+The server decrypts that premaster with the leaf RSA private key.
+Only the real server can recover the premaster, so the server is still
+authenticated.
+</p>
+<table>
+<tr><th>Point</th><th>ECDHE path</th><th>Classic RSA path</th></tr>
+<tr>
+<td>ServerKeyExchange</td>
+<td>Present. Carries the server ECDHE public value and a signature.</td>
+<td>Absent</td>
+</tr>
+<tr>
+<td>How the premaster is made</td>
+<td>Both sides compute an ECDHE shared secret</td>
+<td>The client chooses a premaster and encrypts it to the server</td>
+</tr>
+<tr>
+<td>Live private-key proof</td>
+<td>Server signature over handshake data</td>
+<td>Server decrypts the premaster</td>
+</tr>
+<tr>
+<td>Forward secrecy</td>
+<td>Fresh ECDHE keys protect old sessions if the leaf key is stolen later</td>
+<td>A later stolen leaf private key can open old recorded sessions</td>
+</tr>
+</table>
+<p>
+The main Week 9 path stays ECDHE.
+Classic RSA is here so the missing ServerKeyExchange message has a reason.
+</p>
+</section>
+
+<section id="see" class="card">
+<h2>Part 16 — What a watcher can still see</h2>
+<p>
+TLS protects application data.
+A watcher on the network can still see some handshake facts.
+</p>
+<table>
+<tr><th>A watcher can still see</th><th>A watcher cannot read</th></tr>
+<tr>
+<td>Client and server IP addresses</td>
+<td>The ECDHE shared secret</td>
+</tr>
+<tr>
+<td>The website name in SNI, on a normal TLS 1.2 visit</td>
+<td>The master secret and session keys</td>
+</tr>
+<tr>
+<td>Certificate bytes, including names</td>
+<td>Finished contents after protection</td>
+</tr>
+<tr>
+<td>Chosen TLS version and cipher suite</td>
+<td>Later HTTP request and response bytes</td>
+</tr>
+<tr>
+<td>Record sizes and timing</td>
+<td>The leaf private key</td>
+</tr>
+</table>
+<p>
+This is why certificate names are public, and why SNI is a privacy topic.
+TLS 1.3 later encrypts more of the handshake.
+That comparison belongs to Week 10.
+</p>
+</section>
+
+<section id="later" class="card">
+<h2>Part 17 — Hands-on comes after this theory</h2>
+<p>
+This page is the Week 9 theory.
+The next practical step is to watch a real TLS 1.2 handshake.
+</p>
+<p>
+The later lab will use OpenSSL, and it will reuse the Week 8 lab certificates:
+</p>
+<ul>
+<li>start a local TLS 1.2 server with the lab leaf certificate and chain</li>
+<li>connect with a TLS 1.2 client</li>
+<li>print each handshake message</li>
+<li>name every line from ClientHello through Finished</li>
+<li>then try reject cases, such as a wrong name or a missing trust anchor</li>
+</ul>
+<p>
+Wireshark capture can come after the OpenSSL message dump is clear.
+This machine already has OpenSSL 3.0.13.
+</p>
+<div class="note">
+  Keep private keys out of notes, chat, and git.
+  Study notes for this week are in
+  <a href="Notes.txt">Notes.txt</a>.
+  Week 8 theory remains in
+  <a href="../Week8/Week8_PKI_Notes.html">Week8_PKI_Notes.html</a>.
+</div>
+</section>
+
+<section id="revision" class="card">
+<h2>Part 18 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr>
+<td>What does TLS add after PKI?</td>
+<td>A live handshake that authenticates the server, creates session keys, and protects later data.</td>
+</tr>
+<tr>
+<td>Who speaks first?</td>
+<td>The client, with ClientHello.</td>
+</tr>
+<tr>
+<td>What does ServerHello choose?</td>
+<td>The TLS version, the server random, and one cipher suite.</td>
+</tr>
+<tr>
+<td>What does the Certificate message carry?</td>
+<td>The leaf certificate and usually the intermediate. It does not carry the private key.</td>
+</tr>
+<tr>
+<td>Why is ServerKeyExchange needed in ECDHE?</td>
+<td>It carries the server’s fresh ECDHE public value and a signature from the leaf private key.</td>
+</tr>
+<tr>
+<td>What does ClientKeyExchange carry in ECDHE?</td>
+<td>The client’s fresh ECDHE public value.</td>
+</tr>
+<tr>
+<td>Are session keys sent on the wire?</td>
+<td>No. Both sides derive them locally from the shared secret and the two randoms.</td>
+</tr>
+<tr>
+<td>What does ChangeCipherSpec do?</td>
+<td>It tells the other side that the next records will use the new keys.</td>
+</tr>
+<tr>
+<td>What does Finished prove?</td>
+<td>This side knows the master secret and saw the same handshake messages.</td>
+</tr>
+<tr>
+<td>When can HTTP bytes travel?</td>
+<td>After both Finished messages succeed.</td>
+</tr>
+<tr>
+<td>Why force TLS 1.2 in later labs?</td>
+<td>A modern client may otherwise negotiate TLS 1.3, which is Week 10.</td>
+</tr>
+<tr>
+<td>What is still visible on a TLS 1.2 visit?</td>
+<td>Addresses, SNI name, certificates, version, cipher suite, sizes, and timing.</td>
+</tr>
+</table>
+<pre>Week 8 leftover: how does a live visit use the certificate binding?
+Week 9 answers: follow the TLS 1.2 handshake, then protect application data.
+Week 9 leftover: compare this handshake with TLS 1.3.
+</pre>
+</section>
+
+</main>
+
+<footer>
+Week 9 TLS 1.2 theory • Handshake messages first, OpenSSL lab later
+</footer>
+
+</body>
+</html>
