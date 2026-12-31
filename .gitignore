@@ -13,6 +13,6 @@
 !*.sh
 !*.cnf
 
-# Generated wolfSSL build headers
-thirdparty/wolfssl-5.9.2/config.h
+# Generated wolfSSL test helper. config.h and Makefile are kept so this
+# lab build can be rebuilt with the same algorithm set.
 thirdparty/wolfssl-5.9.2/wolfcrypt/test/test_paths.h
