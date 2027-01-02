@@ -26,9 +26,30 @@ Week9_TLS12_Notes.html
 
 Hands-on
 --------
-Theory comes first.
-The TLS 1.2 lab comes after this theory.
-OpenSSL will be the Week 9 tool, the same way Week 8 used OpenSSL.
+The OpenSSL TLS 1.2 lab is done.
+Lab page: Week9_TLS12_Lab_Notes.html
+Lab files:
+  01_tls12_server.sh
+  02_tls12_handshake.sh
+  03_tls12_http.sh
+  Makefile
+
+Run:
+  cd src/Week9
+  make server          # terminal 1
+  make handshake       # terminal 2
+  make http            # terminal 2
+
+This machine printed:
+  Protocol  : TLSv1.2
+  Cipher    : ECDHE-RSA-AES128-GCM-SHA256
+  Verification: OK
+  chain: leaf, then intermediate
+  GET /week9-step4 arrived on the server
+  readable GET was not in the TLS client dump
+
+Wireshark capture is deferred to one later final project,
+after the weekly labs or before that project starts.
 
 Topics
 ------

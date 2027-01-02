@@ -129,10 +129,10 @@ footer {
     <a href="../Week7/Week7_PKI_Notes.html">Week7_PKI_Notes.html</a>.
     This Week 8 page is the full theory, including every question asked
     after that pre-study.
-    OpenSSL hands-on comes after this theory: generate, inspect, and verify a chain.
+    OpenSSL hands-on after this theory is generate, inspect, and verify a chain.
     Generate and inspect are in
     <a href="Week8_Generate_Inspect_Notes.html">Week8_Generate_Inspect_Notes.html</a>.
-    Chain verify comes after that.
+    Chain verify is in <a href="03_verify_chain.sh">03_verify_chain.sh</a>.
   </div>
 
   <div class="toc">
@@ -155,7 +155,7 @@ footer {
       <li><a href="#self">Part 15 — Self-signed certificates and private CAs</a></li>
       <li><a href="#google">Part 16 — Live chain example: www.google.com</a></li>
       <li><a href="#qa">Part 17 — Questions asked before this page</a></li>
-      <li><a href="#later">Part 18 — Week 8 hands-on: generate and inspect</a></li>
+      <li><a href="#later">Part 18 — Week 8 hands-on: generate, inspect, and verify</a></li>
       <li><a href="#revision">Part 19 — Quick revision</a></li>
     </ol>
   </div>
@@ -1336,7 +1336,7 @@ Start from the leftover Week 7 question: whose public key is this?
 Then learn PKI slowly: certificate, CSR, root, intermediate, leaf, chain
 checks, browser trust, names, dates, revocation, and trust stores.
 After that theory, this HTML page was created.
-Hands-on OpenSSL comes after the HTML: generate, inspect, and verify a chain.
+Hands-on OpenSSL after this page: generate, inspect, and verify a chain.
 </p>
 </div>
 
@@ -1541,16 +1541,16 @@ A stolen private key needs revocation even if the printed dates still look valid
 </section>
 
 <section id="later" class="card">
-<h2>Part 18 — Week 8 hands-on: generate and inspect</h2>
+<h2>Part 18 — Week 8 hands-on: generate, inspect, and verify</h2>
 <p>
-This page is the Week 8 theory. The first practical session generates a lab PKI and inspects the certificates.
-Chain verify comes after that.
+This page is the Week 8 theory. The practical session generates a lab PKI, inspects the certificates, and verifies the chain.
 </p>
 <pre>cd src/Week8
 make
 </pre>
 <p>
-That runs <code>01_generate_certs.sh</code>, then <code>02_inspect_certs.sh</code>.
+That runs <code>01_generate_certs.sh</code>, then <code>02_inspect_certs.sh</code>, then <code>03_verify_chain.sh</code>.
+On this machine chain verify printed <code>lab/leaf.crt: OK</code>.
 The lab creates:
 </p>
 <ul>

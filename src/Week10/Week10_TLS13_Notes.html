@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 10 - TLS 1.3 Notes for Beginners</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+h3 { color: #245b7a; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #2f80ed;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.warn {
+  background: #fff7ed;
+  border-left: 4px solid #f59e0b;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.toc {
+  background: #f8fafc;
+  border: 1px solid #dbe4ec;
+  padding: 18px 24px;
+  border-radius: 8px;
+}
+.toc a { color: #145a86; text-decoration: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 18px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: #e9eff5; }
+.tag {
+  display: inline-block;
+  background: #e8eef4;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 5px;
+  font-size: 13px;
+}
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0;
+}
+.box {
+  border: 2px solid #245b7a;
+  background: #f0f7fb;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.box strong { color: #173f5f; }
+.arrow {
+  text-align: center;
+  color: #245b7a;
+  font-weight: bold;
+  font-size: 20px;
+  line-height: 1;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 800px) {
+  .row { grid-template-columns: 1fr; }
+}
+footer {
+  text-align: center;
+  color: #667085;
+  padding: 25px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 10 — TLS 1.3 explained in stages</h1>
+  <p>Before certificate exchange: ECDH, then handshake AES-GCM. After certificate exchange: identity check, Finished, then application AES-GCM.</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="tag">Beginner</div>
+  <div class="tag">Week 10</div>
+  <div class="tag">TLS 1.3</div>
+  <div class="tag">Stages</div>
+  <div class="tag">ECDH</div>
+  <div class="tag">AES-GCM</div>
+
+  <div class="note">
+    <strong>How to use this page:</strong> Read it from top to bottom.
+    Week 9 already followed TLS 1.2.
+    This Week 10 page keeps only the TLS 1.3 path, in stages, then answers the three questions, then shows one full call sequence.
+    Study notes are also in
+    <a href="Notes.txt">Notes.txt</a>.
+    Week 9 theory remains in
+    <a href="../Week9/Week9_TLS12_Notes.html">Week9_TLS12_Notes.html</a>.
+    The OpenSSL TLS 1.3 lab comes after this theory.
+  </div>
+
+  <div class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#keys">Two key pairs to keep apart</a></li>
+      <li><a href="#map">Whole visit in three stages</a></li>
+      <li><a href="#before">Stage 1 — Before certificate exchange</a></li>
+      <li><a href="#during">Stage 2 — Certificate exchange</a></li>
+      <li><a href="#after">Stage 3 — After Finished</a></li>
+      <li><a href="#qa">The three questions</a></li>
+      <li><a href="#seq">Full call sequence diagram</a></li>
+    </ol>
+  </div>
+</div>
+
+<section id="keys" class="card">
+<h2>Two key pairs to keep apart</h2>
+<p>
+TLS 1.3 uses two different key pairs at the same time.
+Mixing them is what makes the handshake look confusing.
+</p>
+<div class="row">
+  <div class="box">
+    <strong>Ephemeral ECDH pair</strong><br>
+    Fresh for this visit only.<br>
+    Public half travels in <code>key_share</code>.<br>
+    Private half stays on that machine.<br>
+    Job: make the shared secret.
+  </div>
+  <div class="box">
+    <strong>Long-term leaf pair</strong><br>
+    The Week 8 certificate key for <code>www.week8.lab</code>.<br>
+    Public half sits inside the leaf certificate.<br>
+    Private half is <code>leaf.key</code> on the server.<br>
+    Job: prove identity in CertificateVerify.
+  </div>
+</div>
+<div class="warn">
+  The Hello messages send the ephemeral <strong>public</strong> value.
+  They do not send the shared secret, and they do not send the AES-GCM key.
+</div>
+</section>
+
+<section id="map" class="card">
+<h2>Whole visit in three stages</h2>
+<div class="flow">
+  <div class="box">
+    <strong>Stage 1 — Before certificate exchange</strong><br>
+    ClientHello and ServerHello exchange public <code>key_share</code> values.<br>
+    Each side uses its ECDH private key and computes the shared secret.<br>
+    HKDF turns that secret into handshake AES-GCM keys.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>Stage 2 — Certificate exchange</strong><br>
+    Server sends Certificate, CertificateVerify, and Finished, encrypted with handshake AES-GCM.<br>
+    Client checks the chain, then uses the leaf public key to verify CertificateVerify.<br>
+    Both sides send Finished.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>Stage 3 — After Finished</strong><br>
+    Both sides use the same Handshake Secret to make the same Master Secret.<br>
+    Master Secret then makes the application AES-GCM key and IV.<br>
+    HTTP request and response travel under those application keys.
+  </div>
+</div>
+</section>
+
+<section id="before" class="card">
+<h2>Stage 1 — Before certificate exchange</h2>
+<p>
+This stage makes keys.
+The certificate has not arrived yet.
+Hello messages stay readable, because the shared secret does not exist until both public values are present.
+</p>
+
+<h3>Block diagram</h3>
+<div class="flow">
+  <div class="box">
+    <strong>1. ClientHello</strong> — readable<br>
+    Client makes a fresh ephemeral ECDH pair.<br>
+    Sends: TLS 1.3 offer, cipher suites, client random, SNI <code>www.week8.lab</code>, client public <code>key_share</code>.<br>
+    Keeps: client ECDH private key.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>2. ServerHello</strong> — readable<br>
+    Server makes a fresh ephemeral ECDH pair.<br>
+    Sends: chosen suite, for example <code>TLS_AES_128_GCM_SHA256</code>, server random, server public <code>key_share</code>.<br>
+    Keeps: server ECDH private key.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>3. ECDH shared secret</strong> — local on both machines<br>
+    Client: client ECDH private key + server public <code>key_share</code>.<br>
+    Server: server ECDH private key + client public <code>key_share</code>.<br>
+    Both get the same shared secret. The secret is never sent.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>4. HKDF handshake keys</strong> — local on both machines<br>
+    Shared secret → Handshake Secret (PRK) → handshake AES-GCM key + IV.<br>
+    These keys protect the next handshake messages.
+  </div>
+</div>
+
+<h3>Where the ECDH private key is used</h3>
+<p>
+The ECDH private key is used after ServerHello and before Certificate.
+Each side uses its own private key with the other side’s public value.
+Public value plus public value is not enough.
+</p>
+<pre>Client:  client ECDH private key + server public key_share  = shared secret
+Server:  server ECDH private key + client public key_share  = same shared secret</pre>
+<p>
+A watcher can copy both public <code>key_share</code> values.
+A watcher still cannot compute the shared secret, because the watcher does not have either ephemeral private key.
+</p>
+
+<h3>HKDF, PRK, and the handshake AES-GCM key</h3>
+<p>
+ECDH is not the AES-GCM key.
+ECDH makes the shared secret.
+HKDF makes the working keys.
+</p>
+<pre>HKDF-Extract(shared secret)  ->  PRK / Handshake Secret
+HKDF-Expand(PRK)             ->  handshake traffic secret
+                             ->  handshake AES-GCM key and IV</pre>
+<p>
+PRK means pseudorandom key.
+Extract turns the shared secret into that strong key.
+Expand turns the PRK into the named AES-GCM key and IV.
+</p>
+<table>
+<tr><th>Name</th><th>Job in Stage 1</th></tr>
+<tr><td>Public <code>key_share</code></td><td>Travels in Hello. Lets the other side compute ECDH.</td></tr>
+<tr><td>ECDH private key</td><td>Stays local. Used once to compute the shared secret.</td></tr>
+<tr><td>Shared secret</td><td>Starting secret for this visit. Never sent.</td></tr>
+<tr><td>Handshake AES-GCM key</td><td>Protects EncryptedExtensions, Certificate, CertificateVerify, and Finished.</td></tr>
+</table>
+</section>
+
+<section id="during" class="card">
+<h2>Stage 2 — Certificate exchange</h2>
+<p>
+This stage checks identity.
+The handshake AES-GCM keys already exist, so these messages travel encrypted.
+On a normal HTTPS visit, the server sends the certificate.
+The client usually does not send a certificate.
+</p>
+
+<h3>Block diagram</h3>
+<div class="flow">
+  <div class="box">
+    <strong>5. EncryptedExtensions</strong> — encrypted with handshake AES-GCM<br>
+    Remaining settings after the Hello choice, for example the later application protocol.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>6. Certificate</strong> — encrypted with handshake AES-GCM<br>
+    Server sends leaf + intermediate for <code>www.week8.lab</code>.<br>
+    Client decrypts, then checks the Week 8 chain.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>7. Client chain check</strong> — local<br>
+    Leaf signature verified with intermediate public key.<br>
+    Intermediate signature verified with root public key.<br>
+    Root must already sit in the client trust store.<br>
+    Leaf name must match <code>www.week8.lab</code>.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>8. CertificateVerify</strong> — encrypted with handshake AES-GCM<br>
+    Inside the message: server signs the handshake transcript with the leaf private key.<br>
+    Client decrypts, then verifies that signature with the leaf public key from the certificate.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>9. Finished, both sides</strong> — encrypted with handshake AES-GCM<br>
+    Each side proves it saw the same handshake and holds the handshake keys.
+  </div>
+</div>
+
+<h3>What the shared secret is used for here</h3>
+<p>
+The shared secret is not placed inside the certificate.
+HKDF already turned it into handshake AES-GCM keys.
+Those keys hide and check Certificate, CertificateVerify, and Finished.
+</p>
+<pre>shared secret -> handshake AES-GCM keys -> protect Certificate and the other handshake messages</pre>
+
+<h3>Why the certificate public key is still needed</h3>
+<p>
+ECDH made encryption keys.
+The certificate public key answers a different question: encryption keys with whom?
+</p>
+<p>
+Anyone can run ECDH.
+A middle machine could make one shared secret with the browser and another shared secret with the real server.
+The certificate check stops that.
+The client reads the leaf public key, then uses it to verify CertificateVerify.
+</p>
+<table>
+<tr><th>Key</th><th>Job in Stage 2</th></tr>
+<tr><td>Handshake AES-GCM key</td><td>Encrypts Certificate, CertificateVerify, and Finished.</td></tr>
+<tr><td>Intermediate public key</td><td>Verifies the leaf certificate signature.</td></tr>
+<tr><td>Root public key from the trust store</td><td>Verifies the intermediate certificate signature.</td></tr>
+<tr><td>Leaf public key</td><td>Verifies CertificateVerify.</td></tr>
+<tr><td>Leaf private key</td><td>Creates the CertificateVerify signature. It does not encrypt the message.</td></tr>
+</table>
+
+<h3>Handshake transcript</h3>
+<p>
+The transcript is the ordered list of handshake messages so far.
+TLS hashes that list.
+If one earlier message changes, the hash changes.
+</p>
+<pre>ClientHello
+ServerHello
+EncryptedExtensions
+Certificate
+        -> SHA-256 transcript hash
+        -> server signs that hash in CertificateVerify</pre>
+<p>
+CertificateVerify binds the signature to this visit: these Hello values, these <code>key_share</code> values, and this certificate.
+Finished later checks the same history with the handshake keys.
+</p>
+
+<div class="note">
+  CertificateVerify has two layers.
+  Inside: signature made with the leaf private key.
+  Outside: encryption made with the handshake AES-GCM key.
+</div>
+</section>
+
+<section id="after" class="card">
+<h2>Stage 3 — After Finished</h2>
+<p>
+After both Finished messages succeed, later HTTP bytes use a second set of AES-GCM keys.
+Those are the application keys.
+</p>
+
+<h3>Block diagram</h3>
+<div class="flow">
+  <div class="box">
+    <strong>10. Same Handshake Secret on both sides</strong> — local<br>
+    Stage 1 already made this secret.<br>
+    Client and server still hold the same Handshake Secret for this visit.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>11. Master Secret</strong> — local on both machines<br>
+    Handshake Secret → Expand("derived") → Extract with zeros → Master Secret.<br>
+    Both sides get the same Master Secret. It is never sent.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>12. Application AES-GCM key and IV</strong> — local on both machines<br>
+    Master Secret → application traffic secret → AES-GCM key and IV.<br>
+    Client write key protects HTTP from the client.<br>
+    Server write key protects HTTP from the server.
+  </div>
+  <div class="arrow">↓</div>
+  <div class="box">
+    <strong>13. Application Data</strong> — encrypted with application AES-GCM<br>
+    Client sends the HTTP request.<br>
+    Server sends the HTTP response.<br>
+    AES-GCM hides the bytes and adds a tag. A changed record is rejected.
+  </div>
+</div>
+
+<h3>How Master Secret is calculated</h3>
+<p>
+After Finished, both sides already have the same Handshake Secret.
+They now calculate Master Secret from that Handshake Secret.
+</p>
+<pre>both sides already have:
+  the same Handshake Secret
+
+each side then does:
+  Handshake Secret
+    -> HKDF-Expand, label "derived"
+    -> HKDF-Extract with zeros
+    -> Master Secret</pre>
+<p>
+Master Secret is a new secret.
+It is not the Handshake Secret, and it is not yet the AES-GCM key.
+</p>
+
+<h3>How Master Secret makes the application AES-GCM key and IV</h3>
+<p>
+Yes. Master Secret is used to calculate the application AES-GCM key and IV.
+</p>
+<pre>Master Secret
+  -> client application traffic secret
+  -> server application traffic secret
+
+each application traffic secret
+  -> Expand label "key"  -> application AES-GCM key
+  -> Expand label "iv"   -> application AES-GCM IV</pre>
+<table>
+<tr><th>Secret</th><th>What it makes</th><th>Where it is used</th></tr>
+<tr>
+<td>Handshake Secret</td>
+<td>Handshake AES-GCM key and IV, then Master Secret</td>
+<td>Stage 2 handshake messages</td>
+</tr>
+<tr>
+<td>Master Secret</td>
+<td>Application traffic secrets</td>
+<td>Stage 3 key calculation</td>
+</tr>
+<tr>
+<td>Application traffic secret</td>
+<td>Application AES-GCM key and IV</td>
+<td>Stage 3 HTTP bytes</td>
+</tr>
+</table>
+<div class="note">
+  Handshake Secret starts Stage 3.
+  Master Secret is the middle secret.
+  The application AES-GCM key and IV are the working values that protect HTTP.
+</div>
+<pre>Browser: GET / HTTP/1.1
+         Host: www.week8.lab
+
+TLS:     application AES-GCM key and IV encrypt those bytes
+Wire:    watcher sees a TLS record, not the GET text
+Server:  decrypts, checks the tag, then reads the request</pre>
+</section>
+
+<section id="qa" class="card">
+<h2>The three questions</h2>
+
+<h3>1. How does TLS 1.3 create a shorter handshake?</h3>
+<p>
+TLS 1.2 sent the ECDHE public values later, in ServerKeyExchange and ClientKeyExchange.
+TLS 1.3 puts those public values in ClientHello and ServerHello as <code>key_share</code>.
+</p>
+<p>
+After ServerHello, both sides can already compute the shared secret and the handshake AES-GCM keys.
+The server can then send Certificate, CertificateVerify, and Finished in the same first answer.
+A normal visit finishes in one round trip.
+</p>
+<pre>TLS 1.2:
+  Hello, then Certificate, then extra key-exchange messages, then Finished
+  keys ready later
+  two round trips before HTTP
+
+TLS 1.3:
+  Hello already carries key_share
+  keys ready after ServerHello
+  one round trip before HTTP</pre>
+
+<h3>2. How is a new secret and AES-GCM key calculated for every session with PRK / HKDF?</h3>
+<p>
+Every visit makes new ephemeral ECDH pairs.
+New private keys produce a new shared secret.
+HKDF then makes new AES-GCM keys for that visit.
+</p>
+<pre>new ephemeral key pairs
+  -> new ECDH shared secret
+  -> HKDF-Extract -> new Handshake Secret
+  -> handshake AES-GCM key and IV
+
+after Finished:
+  Handshake Secret
+    -> Master Secret
+    -> application traffic secret
+    -> application AES-GCM key and IV</pre>
+<p>
+The next visit repeats this with new ephemeral keys, new Hello randoms, and a new transcript.
+Both sides compute the keys locally.
+The keys are never sent.
+</p>
+
+<h3>3. How is forward secrecy fulfilled here?</h3>
+<p>
+Forward secrecy means: a later stolen leaf private key cannot open old recorded sessions.
+</p>
+<p>
+TLS 1.3 AES-GCM keys come from the visit’s ephemeral ECDH secret.
+After the shared secret is computed, the ephemeral private keys can be discarded.
+The leaf private key still signs CertificateVerify.
+It does not encrypt the HTTP bytes.
+</p>
+<pre>recorded session:
+  Hello public key_share values
+  encrypted records
+
+later stolen leaf.key:
+  can be misused for a new visit signature
+  cannot rebuild the old ephemeral private keys
+  cannot rebuild the old AES-GCM keys</pre>
+<p>
+A normal TLS 1.3 visit always uses a fresh key share.
+That is why forward secrecy is the normal path.
+</p>
+</section>
+
+<section id="seq" class="card">
+<h2>Full call sequence diagram</h2>
+<p>
+This is one normal TLS 1.3 visit to <code>www.week8.lab</code>.
+Readable messages are marked.
+Encrypted messages use the keys named on the arrow.
+</p>
+<pre>CLIENT                                              SERVER
+------                                              ------
+
+STAGE 1  before certificate exchange
+make ephemeral ECDH pair                            make ephemeral ECDH pair
+keep client private key                             keep server private key
+
+ClientHello
+  public client key_share, readable
+                 ---------------------------------&gt;
+
+                                   ServerHello
+                     &lt;---------------------------------
+                     public server key_share, readable
+
+ECDH shared secret                                  ECDH shared secret
+HKDF handshake AES-GCM keys                         HKDF handshake AES-GCM keys
+
+STAGE 2  certificate exchange
+                                   EncryptedExtensions
+                     &lt;---------------------------------
+                     handshake AES-GCM
+
+                                   Certificate
+                     &lt;---------------------------------
+                     handshake AES-GCM
+
+decrypt Certificate
+check leaf -&gt; intermediate -&gt; root
+read leaf public key
+
+                                   CertificateVerify
+                     &lt;---------------------------------
+                     signed with leaf private key
+                     encrypted with handshake AES-GCM
+
+verify signature with leaf public key
+
+                                   Finished
+                     &lt;---------------------------------
+                     handshake AES-GCM
+
+Finished
+                 ---------------------------------&gt;
+handshake AES-GCM
+
+STAGE 3  after Finished
+Master Secret, then application AES-GCM keys        Master Secret, then application AES-GCM keys
+
+HTTP GET
+                 ---------------------------------&gt;
+application AES-GCM
+
+                                   HTTP response
+                     &lt;---------------------------------
+                     application AES-GCM
+</pre>
+<table>
+<tr><th>Stage</th><th>What travels</th><th>What stays local</th></tr>
+<tr>
+<td>Before certificate</td>
+<td>Hello messages and public <code>key_share</code> values</td>
+<td>ECDH private keys, shared secret, handshake AES-GCM keys</td>
+</tr>
+<tr>
+<td>Certificate exchange</td>
+<td>Certificate, CertificateVerify, Finished, all under handshake AES-GCM</td>
+<td>Chain check, transcript hash, CertificateVerify check</td>
+</tr>
+<tr>
+<td>After Finished</td>
+<td>HTTP under application AES-GCM</td>
+<td>Application AES-GCM keys</td>
+</tr>
+</table>
+<div class="note">
+  Next step after this theory: the OpenSSL TLS 1.3 lab, using the Week 8 certificates.
+  Force TLS 1.3 in that lab, so the handshake does not fall back to TLS 1.2.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 10 TLS 1.3 theory • Stages, three questions, then one call sequence
+</footer>
+
+</body>
+</html>

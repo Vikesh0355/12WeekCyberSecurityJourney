@@ -120,7 +120,7 @@ footer {
     The generate script is
     <a href="01_generate_certs.sh">01_generate_certs.sh</a>.
     The config files are in <code>conf/</code>.
-    Chain verify comes after this.
+    Chain verify is in <a href="03_verify_chain.sh">03_verify_chain.sh</a>.
     This lab uses a private Week 8 CA. It does not use a public internet CA.
     OpenSSL is the command-line tool used here. wolfSSL is a different library.
   </div>
@@ -138,7 +138,7 @@ footer {
       <li><a href="#inspect">Part 8 — How to inspect a certificate</a></li>
       <li><a href="#seen">Part 9 — What this machine printed</a></li>
       <li><a href="#look">Part 10 — What to look for in the inspect output</a></li>
-      <li><a href="#next">Part 11 — What is still left</a></li>
+      <li><a href="#next">Part 11 — Chain verify</a></li>
       <li><a href="#revision">Part 12 — Quick revision</a></li>
     </ol>
   </div>
@@ -177,7 +177,7 @@ www.week8.lab
 <p>
 A public browser will not trust this lab CA, because the root is not in
 the public trust store. That is expected. The lab is for reading files
-and later verifying a chain with your own root.
+and verifying a chain with your own root.
 </p>
 </section>
 
@@ -739,17 +739,22 @@ The intermediate issuer must match the root subject.
 </section>
 
 <section id="next" class="card">
-<h2>Part 11 — What is still left</h2>
+<h2>Part 11 — Chain verify</h2>
 <p>
-Generate and inspect are done.
-The next Week 8 practical step is to verify the chain:
+Generate and inspect are done. Chain verify is also done.
+The lab verifies:
 </p>
 <pre>leaf -&gt; intermediate -&gt; lab root
 </pre>
 <p>
-That step will use the lab root as the trust anchor, the same way a
+That step uses the lab root as the trust anchor, the same way a
 browser uses a root from its trust store.
 </p>
+<pre>cd src/Week8
+./03_verify_chain.sh
+</pre>
+<p>On this machine the good path printed <code>lab/leaf.crt: OK</code>.
+The reject cases also ran: missing intermediate, and wrong hostname.</p>
 </section>
 
 <section id="revision" class="card">
@@ -810,7 +815,7 @@ browser uses a root from its trust store.
 </tr>
 <tr>
 <td>What comes next?</td>
-<td>Verify the certificate chain.</td>
+<td>Week 9 uses this chain in a TLS 1.2 handshake.</td>
 </tr>
 </table>
 <div class="note">
@@ -819,14 +824,14 @@ browser uses a root from its trust store.
   generate intermediate key and CSR → root signs with <code>openssl x509 -req</code> →
   generate leaf key and CSR → intermediate signs →
   inspect subject, issuer, CA flags, and SAN →
-  later verify the chain.
+  verify the chain with the lab root as trust anchor.
 </div>
 </section>
 
 </main>
 
 <footer>
-Week 8 Generate and Inspect Notes • OpenSSL config files, generate commands, and certificate inspect
+Week 8 Generate, Inspect, and Verify Notes • OpenSSL certificates and chain check
 </footer>
 
 </body>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 9 - TLS 1.2 OpenSSL Lab Notes</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  background: #f4f6f8;
+  color: #1f2937;
+}
+header {
+  background: #17202a;
+  color: white;
+  padding: 32px 8%;
+}
+header h1 { margin: 0 0 8px; font-size: 32px; }
+header p { margin: 0; color: #d7dee5; }
+main {
+  max-width: 1100px;
+  margin: 28px auto;
+  padding: 0 24px 60px;
+}
+.card {
+  background: white;
+  padding: 28px;
+  margin: 24px 0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+h2 { color: #173f5f; border-bottom: 2px solid #d9e2ec; padding-bottom: 8px; }
+pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+code {
+  background: #eef2f7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre code { background: transparent; padding: 0; }
+a { color: #145a86; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+th, td { border: 1px solid #d9e2ec; padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #eef4f8; }
+.note {
+  background: #eef6ff;
+  border-left: 4px solid #3b82f6;
+  padding: 12px 14px;
+  margin: 16px 0;
+}
+footer { text-align: center; color: #667085; padding: 25px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Week 9 — TLS 1.2 OpenSSL lab</h1>
+  <p>Local handshake, certificate exchange, HTTP message, and the encryption check</p>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="note">
+    Read <a href="Week9_TLS12_Notes.html">Week9_TLS12_Notes.html</a> first.
+    This page records the OpenSSL lab that followed that theory.
+    The lab reuses the Week 8 certificates for <code>www.week8.lab</code>.
+    Wireshark is saved for one later final project, after the weekly labs.
+  </div>
+</div>
+
+<section class="card">
+<h2>Part 1 — What this lab did</h2>
+<p>The Week 9 practical work stayed on this computer:</p>
+<pre>local client  -&gt;  127.0.0.1:4433  -&gt;  local TLS 1.2 server
+Week 8 certificates, name www.week8.lab
+</pre>
+<table>
+<tr><th>Step</th><th>Result</th></tr>
+<tr><td>1. Certificates</td><td>Week 8 lab root, intermediate, and leaf were reused</td></tr>
+<tr><td>2. Handshake</td><td>TLS 1.2 completed, cipher ECDHE-RSA-AES128-GCM-SHA256</td></tr>
+<tr><td>3. Certificate exchange</td><td>Server sent leaf, then intermediate. Client sent no certificate</td></tr>
+<tr><td>4. Message exchange</td><td>GET /week9-step4 travelled after Finished as Application Data</td></tr>
+<tr><td>5. Encrypted or not</td><td>Early handshake names stayed readable. HTTP bytes were protected</td></tr>
+<tr><td>6. Wireshark</td><td>Deferred to the later final capture project</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Part 2 — How to run the lab again</h2>
+<p>Use two terminals.</p>
+<pre>cd src/Week9
+make server
+</pre>
+<pre>cd src/Week9
+make handshake
+make http
+</pre>
+<p>
+The server sends <code>leaf.crt</code> once, then only the intermediate.
+Do not pass <code>fullchain.crt</code> as <code>-cert_chain</code> together with
+<code>-cert leaf.crt</code>, or the leaf is sent twice.
+</p>
+</section>
+
+<section class="card">
+<h2>Part 3 — Handshake messages from this lab</h2>
+<pre>ClientHello
+ServerHello
+Certificate
+ServerKeyExchange
+ServerHelloDone
+ClientKeyExchange
+ChangeCipherSpec
+Finished
+NewSessionTicket
+ChangeCipherSpec
+Finished
+</pre>
+<p>Result lines to look for:</p>
+<pre>Protocol  : TLSv1.2
+Cipher    : ECDHE-RSA-AES128-GCM-SHA256
+Server Temp Key: X25519
+Verification: OK
+Verify return code: 0 (ok)
+</pre>
+<p>
+<code>NewSessionTicket</code> is an extra OpenSSL message for a later visit.
+The handshake is complete when both Finished messages succeed.
+<code>Master-Key</code> is a session secret. Keep it out of notes and git.
+</p>
+</section>
+
+<section class="card">
+<h2>Part 4 — Certificate exchange</h2>
+<p>The server sent:</p>
+<pre>0  www.week8.lab
+1  Week8 Lab Intermediate CA
+</pre>
+<p>
+The client already had <code>root.crt</code> as the trust anchor.
+The private key stayed on the server.
+This lab did not ask for a client certificate. That choice is independent of TLS 1.2 versus TLS 1.3.
+</p>
+</section>
+
+<section class="card">
+<h2>Part 5 — HTTP after Finished, then the encryption check</h2>
+<p>The later request was:</p>
+<pre>GET /week9-step4 HTTP/1.1
+Host: www.week8.lab
+Connection: close
+</pre>
+<p>
+After the handshake, the client log showed record type <code>17</code>, Application Data.
+The readable <code>GET</code> text and the hex <code>47 45 54</code> were not in that TLS dump.
+</p>
+<p>TLS 1.2 still left these pieces readable:</p>
+<ul>
+<li>ClientHello and ServerHello</li>
+<li>SNI name <code>www.week8.lab</code></li>
+<li>Certificate bytes</li>
+<li>chosen cipher</li>
+<li>X25519 public values</li>
+</ul>
+<p>Finished and the later HTTP request were protected.</p>
+</section>
+
+<section class="card">
+<h2>Part 6 — Quick revision</h2>
+<table>
+<tr><th>Question</th><th>Short answer</th></tr>
+<tr><td>Who speaks first?</td><td>The client, with ClientHello.</td></tr>
+<tr><td>What chain did the server send?</td><td>Leaf, then intermediate.</td></tr>
+<tr><td>Were session keys sent?</td><td>No. Both sides derived them locally.</td></tr>
+<tr><td>When can HTTP travel?</td><td>After both Finished messages succeed.</td></tr>
+<tr><td>What comes next?</td><td>Week 10 compares this handshake with TLS 1.3.</td></tr>
+</table>
+<div class="note">
+  Keep private keys out of notes, chat, and git.
+  Study notes are in <a href="Notes.txt">Notes.txt</a>.
+</div>
+</section>
+
+</main>
+
+<footer>
+Week 9 TLS 1.2 lab notes • OpenSSL handshake, certificates, HTTP, and encryption check
+</footer>
+
+</body>
+</html>

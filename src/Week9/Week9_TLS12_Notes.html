@@ -118,7 +118,8 @@ footer {
     Week 9 shows how a live visit uses that binding, then creates session keys,
     then protects later traffic.
     This page is the Week 9 theory.
-    The OpenSSL handshake lab comes after this theory.
+    The OpenSSL handshake lab is in
+    <a href="Week9_TLS12_Lab_Notes.html">Week9_TLS12_Lab_Notes.html</a>.
     Study notes are also in
     <a href="Notes.txt">Notes.txt</a>.
     Week 8 theory remains in
@@ -144,7 +145,7 @@ footer {
       <li><a href="#app">Part 14 — Application Data</a></li>
       <li><a href="#rsa">Part 15 — Classic RSA key transport, a short contrast</a></li>
       <li><a href="#see">Part 16 — What a watcher can still see</a></li>
-      <li><a href="#later">Part 17 — Hands-on comes after this theory</a></li>
+      <li><a href="#later">Part 17 — OpenSSL lab</a></li>
       <li><a href="#revision">Part 18 — Quick revision</a></li>
     </ol>
   </div>
@@ -950,23 +951,26 @@ That comparison belongs to Week 10.
 </section>
 
 <section id="later" class="card">
-<h2>Part 17 — Hands-on comes after this theory</h2>
+<h2>Part 17 — OpenSSL lab</h2>
 <p>
 This page is the Week 9 theory.
-The next practical step is to watch a real TLS 1.2 handshake.
+The OpenSSL lab watched a real TLS 1.2 handshake on this machine.
 </p>
 <p>
-The later lab will use OpenSSL, and it will reuse the Week 8 lab certificates:
+The lab reused the Week 8 lab certificates:
 </p>
 <ul>
-<li>start a local TLS 1.2 server with the lab leaf certificate and chain</li>
-<li>connect with a TLS 1.2 client</li>
-<li>print each handshake message</li>
-<li>name every line from ClientHello through Finished</li>
-<li>then try reject cases, such as a wrong name or a missing trust anchor</li>
+<li>started a local TLS 1.2 server with the lab leaf certificate and intermediate</li>
+<li>connected with a TLS 1.2 client</li>
+<li>printed each handshake message from ClientHello through Finished</li>
+<li>exchanged the lab certificates: leaf, then intermediate</li>
+<li>sent <code>GET /week9-step4</code> after Finished</li>
+<li>checked that the HTTP bytes were protected on the TLS path</li>
 </ul>
 <p>
-Wireshark capture can come after the OpenSSL message dump is clear.
+The lab write-up is
+<a href="Week9_TLS12_Lab_Notes.html">Week9_TLS12_Lab_Notes.html</a>.
+Wireshark capture is saved for one later final project.
 This machine already has OpenSSL 3.0.13.
 </p>
 <div class="note">
@@ -1040,7 +1044,7 @@ Week 9 leftover: compare this handshake with TLS 1.3.
 </main>
 
 <footer>
-Week 9 TLS 1.2 theory • Handshake messages first, OpenSSL lab later
+Week 9 TLS 1.2 theory • Handshake messages, then the OpenSSL lab
 </footer>
 
 </body>

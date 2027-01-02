@@ -180,12 +180,12 @@ openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/
 
 Hands-on
 --------
-Generate and inspect are ready.
-Chain verify is still ahead.
+Generate, inspect, and chain verify are done.
 
 Lab files:
   01_generate_certs.sh
   02_inspect_certs.sh
+  03_verify_chain.sh
   Makefile
   conf/*.cnf
   Week8_Generate_Inspect_Notes.html
@@ -200,7 +200,13 @@ The lab uses a private Week 8 CA, not a public CA:
   2. Create a lab intermediate CA, signed by the root
   3. Create a lab leaf for www.week8.lab
   4. Inspect each certificate
-  5. Later: verify the chain: leaf -> intermediate -> root
+  5. Verify the chain: leaf -> intermediate -> root
+
+Chain verify on this machine printed:
+  lab/leaf.crt: OK
+  www.week8.lab hostname check: OK
+  missing intermediate: expected fail
+  wrong hostname: expected fail
 
 What generate writes in lab/
 ----------------------------

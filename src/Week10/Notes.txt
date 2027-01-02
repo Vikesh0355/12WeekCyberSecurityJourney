@@ -1,0 +1,155 @@
+Week 10 - TLS 1.3
+=================
+
+Focus
+-----
+Read TLS 1.3 in stages.
+
+Stage 1  before certificate exchange: ECDH, then handshake AES-GCM
+Stage 2  certificate exchange: identity check, CertificateVerify, Finished
+Stage 3  after Finished: application AES-GCM, then HTTP
+
+Theory page
+-----------
+Week10_TLS13_Notes.html
+  Stage diagrams, the three Week 10 questions, and one full call sequence.
+
+Hands-on
+--------
+Theory comes first.
+The TLS 1.3 lab comes after this theory.
+The later lab will reuse the Week 8 certificates for www.week8.lab.
+
+Two key pairs
+-------------
+Ephemeral ECDH pair
+  Fresh for this visit.
+  Public half travels in key_share.
+  Private half stays local.
+  Job: make the shared secret.
+
+Long-term leaf pair
+  Week 8 certificate key for www.week8.lab.
+  Public half sits in the leaf certificate.
+  Private half is leaf.key on the server.
+  Job: prove identity in CertificateVerify.
+
+Hello messages send the ephemeral public value.
+They do not send the shared secret or the AES-GCM key.
+
+Stage 1 - Before certificate exchange
+-------------------------------------
+1. ClientHello, readable
+   Client public key_share
+   Client keeps ECDH private key
+
+2. ServerHello, readable
+   Server public key_share
+   Server keeps ECDH private key
+
+3. ECDH, local
+   Client: client private + server public = shared secret
+   Server: server private + client public = same shared secret
+
+4. HKDF, local
+   shared secret -> PRK / Handshake Secret
+   Handshake Secret -> handshake AES-GCM key + IV
+
+The ECDH private key is used after ServerHello and before Certificate.
+Each side uses its own private key with the other side's public value.
+
+Stage 2 - Certificate exchange
+------------------------------
+Handshake AES-GCM now protects:
+  EncryptedExtensions
+  Certificate
+  CertificateVerify
+  Finished
+
+Client decrypts Certificate, then checks:
+  leaf with intermediate public key
+  intermediate with root public key
+  root in the trust store
+  name www.week8.lab
+
+CertificateVerify
+  inside:  signature with leaf private key over the handshake transcript
+  outside: encryption with handshake AES-GCM
+
+The leaf public key verifies CertificateVerify.
+The leaf private key does not encrypt CertificateVerify or Finished.
+
+Handshake transcript
+  ordered handshake messages so far
+  hashed with SHA-256 or SHA-384
+  CertificateVerify signs that hash
+  Finished checks the same history
+
+Stage 3 - After Finished
+------------------------
+Both sides already have the same Handshake Secret.
+
+Master Secret is calculated locally:
+  Handshake Secret
+    -> HKDF-Expand, label "derived"
+    -> HKDF-Extract with zeros
+    -> Master Secret
+
+Master Secret then makes the application keys:
+  Master Secret
+    -> client application traffic secret
+    -> server application traffic secret
+
+each application traffic secret
+  -> application AES-GCM key
+  -> application AES-GCM IV
+
+Handshake Secret is not the AES-GCM key.
+Master Secret is not the AES-GCM key.
+Master Secret is used to calculate the application AES-GCM key and IV.
+
+HTTP request and response travel under application AES-GCM.
+AES-GCM hides the bytes and adds a tag.
+
+The three questions
+-------------------
+1. Shorter handshake
+   TLS 1.3 puts key_share in the Hello messages.
+   Keys are ready after ServerHello.
+   A normal visit finishes in one round trip.
+
+2. New secret and AES-GCM key every session
+   New ephemeral pairs make a new shared secret.
+   HKDF-Extract makes a new Handshake Secret.
+   Handshake keys come from Handshake Secret.
+   After Finished, Master Secret comes from Handshake Secret.
+   Application AES-GCM key and IV come from Master Secret.
+
+3. Forward secrecy
+   AES-GCM keys come from the visit ephemeral secret.
+   Ephemeral private keys can be discarded after the visit.
+   A later stolen leaf private key cannot open old recorded sessions.
+
+Full call sequence
+------------------
+ClientHello                         readable, client public key_share
+ServerHello                         readable, server public key_share
+both sides                          ECDH shared secret, handshake AES-GCM keys
+EncryptedExtensions                 handshake AES-GCM
+Certificate                         handshake AES-GCM
+CertificateVerify                   leaf signature, handshake AES-GCM
+server Finished                     handshake AES-GCM
+client Finished                     handshake AES-GCM
+both sides                          application AES-GCM keys
+HTTP                                application AES-GCM
+
+Key reminders
+-------------
+- Keep the ephemeral pair and the leaf pair apart.
+- ECDH makes the shared secret. HKDF makes AES-GCM keys.
+- Handshake keys protect Stage 2. Application keys protect Stage 3.
+- After Finished, both sides make Master Secret from Handshake Secret.
+- Master Secret makes the application AES-GCM key and IV.
+- Force TLS 1.3 in the later lab.
+- Keep private keys out of notes, chat, and git.
+- Wireshark stays a later capture project.
