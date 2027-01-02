@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Weeks 1-9 CIA and Open Points Review</title>
+<title>Weeks 1-10 CIA and Open Points Review</title>
 <style>
 body {
   font-family: Arial, Helvetica, sans-serif;
@@ -120,7 +120,7 @@ footer {
 <body>
 
 <header>
-  <h1>Weeks 1–9 review: CIA and open points</h1>
+  <h1>Weeks 1–10 review: CIA and open points</h1>
   <p>A weekly review page for confidentiality, integrity, availability, non-repudiation, and what is still open</p>
 </header>
 
@@ -130,21 +130,21 @@ footer {
   <div class="tag">Review</div>
   <div class="tag">CIA</div>
   <div class="tag">Non-repudiation</div>
-  <div class="tag">Weeks 1-9</div>
+  <div class="tag">Weeks 1-10</div>
   <div class="tag">Open points</div>
 
   <div class="note">
     <strong>How to use this page:</strong> Open it at the start or end of each week.
     First read the goal meanings. Then look at the map table.
     After that, read the week you just finished, and the list of points still open.
-    This page follows the Week 1–9 <code>Notes.txt</code> files. Week 8 chain verify is done. Week 9 TLS 1.2 theory and the OpenSSL lab are done. Wireshark is saved for a later final project.
+    This page follows the Week 1–10 <code>Notes.txt</code> files. Week 8 chain verify is done. Week 9 TLS 1.2 theory and the OpenSSL lab are done. Week 10 TLS 1.3 theory and the OpenSSL lab are done. Wireshark is saved for a later final project.
   </div>
 
   <div class="toc">
     <strong>Contents</strong>
     <ol>
       <li><a href="#goals">Part 1 — CIA, authentication, and non-repudiation</a></li>
-      <li><a href="#map">Part 2 — Week 1–9 map</a></li>
+      <li><a href="#map">Part 2 — Week 1–10 map</a></li>
       <li><a href="#week1">Part 3 — Week 1 Hash</a></li>
       <li><a href="#week2">Part 4 — Week 2 Symmetric encryption</a></li>
       <li><a href="#week3">Part 5 — Week 3 MAC</a></li>
@@ -154,9 +154,10 @@ footer {
       <li><a href="#week7">Part 9 — Week 7 Digital signatures</a></li>
       <li><a href="#week8">Part 10 — Week 8 Certificates and PKI</a></li>
       <li><a href="#week9">Part 11 — Week 9 TLS 1.2</a></li>
-      <li><a href="#open">Part 12 — Still open after Week 9</a></li>
-      <li><a href="#later">Part 13 — What later weeks will close</a></li>
-      <li><a href="#checklist">Part 14 — Weekly review checklist</a></li>
+      <li><a href="#week10">Part 12 — Week 10 TLS 1.3</a></li>
+      <li><a href="#open">Part 13 — Still open after Week 10</a></li>
+      <li><a href="#later">Part 14 — What later weeks will close</a></li>
+      <li><a href="#checklist">Part 15 — Weekly review checklist</a></li>
     </ol>
   </div>
 </div>
@@ -213,7 +214,7 @@ Authentication is also tracked here, because the Week 1–7 notes use it often.
 </section>
 
 <section id="map" class="card">
-<h2>Part 2 — Week 1–9 map</h2>
+<h2>Part 2 — Week 1–10 map</h2>
 <table>
 <tr>
 <th>Week</th>
@@ -295,6 +296,14 @@ Authentication is also tracked here, because the Week 1–7 notes use it often.
 <td><span class="status open">Open</span></td>
 <td><span class="status partial">Partial</span></td>
 </tr>
+<tr>
+<td>Week 10</td>
+<td>TLS 1.3 handshake, earlier encryption, and protected application data</td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status mapped">Mapped</span></td>
+<td><span class="status open">Open</span></td>
+<td><span class="status partial">Partial</span></td>
+</tr>
 </table>
 
 <div class="note">
@@ -303,6 +312,7 @@ Authentication is also tracked here, because the Week 1–7 notes use it often.
   Week 7 maps integrity and non-repudiation with a private signing key.
   Week 8 binds that public key to a name and verifies the lab chain.
   Week 9 uses that binding in a live TLS 1.2 handshake, then protects later traffic.
+  Week 10 repeats that visit with TLS 1.3, and encrypts the handshake earlier.
 </div>
 </section>
 
@@ -734,14 +744,63 @@ Week 9 leftover: compare this handshake with TLS 1.3.
 </pre>
 </section>
 
-<section id="open" class="card">
-<h2>Part 12 — Still open after Week 9</h2>
+<section id="week10" class="card">
+<h2>Part 12 — Week 10 TLS 1.3</h2>
+<p>
+Notes: <a href="Week10/Notes.txt">Week10/Notes.txt</a>.
+Theory: <a href="Week10/Week10_TLS13_Notes.html">Week10_TLS13_Notes.html</a>.
+Lab: <a href="Week10/Week10_TLS13_Lab_Notes.html">Week10_TLS13_Lab_Notes.html</a>.
+Week 10 follows the TLS 1.3 handshake, then protects later application data.
+The local OpenSSL lab used the Week 8 chain for <code>www.week8.lab</code>.
+</p>
+
 <table>
-<tr><th>Goal or gap</th><th>Status after Week 9</th><th>Why it is still open</th></tr>
+<tr><th>Goal</th><th>Status</th><th>Why</th></tr>
 <tr>
 <td>Confidentiality</td>
 <td><span class="status mapped">Mapped</span></td>
-<td>Week 9 TLS 1.2 hid the later HTTP request after the handshake.</td>
+<td>After ServerHello, handshake messages and later HTTP travel encrypted.</td>
+</tr>
+<tr>
+<td>Integrity</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>CertificateVerify and Finished check the handshake. AES-GCM then protects later records.</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td><span class="status open">Open</span></td>
+<td>TLS protects a session. It does not keep a website running.</td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>The client checks the certificate chain, then CertificateVerify proves the server holds the leaf private key.</td>
+</tr>
+<tr>
+<td>Non-repudiation</td>
+<td><span class="status partial">Partial</span></td>
+<td>The server signs the handshake transcript. Both sides still share the session keys, so later traffic is not a one-sided signature.</td>
+</tr>
+</table>
+
+<div class="warn">
+  Week 10 mapped a live TLS 1.3 visit: key_share in the Hello messages, encrypted Certificate, CertificateVerify, Finished, and protected HTTP.
+  Wireshark capture is saved for one later final project.
+</div>
+
+<pre>Week 10 answers: compare TLS 1.3 with the Week 9 TLS 1.2 handshake.
+Week 10 leftover: gather the same crypto jobs as wolfCrypt APIs.
+</pre>
+</section>
+
+<section id="open" class="card">
+<h2>Part 13 — Still open after Week 10</h2>
+<table>
+<tr><th>Goal or gap</th><th>Status after Week 10</th><th>Why it is still open</th></tr>
+<tr>
+<td>Confidentiality</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>Week 9 and Week 10 hid the later HTTP request after the handshake. Week 10 also hid the certificate bytes.</td>
 </tr>
 <tr>
 <td>Integrity</td>
@@ -751,48 +810,48 @@ Week 9 leftover: compare this handshake with TLS 1.3.
 <tr>
 <td>Availability</td>
 <td><span class="status open">Open</span></td>
-<td>Weeks 1–9 do not implement uptime, backups, or flood protection.</td>
+<td>Weeks 1–10 do not implement uptime, backups, or flood protection.</td>
 </tr>
 <tr>
 <td>Non-repudiation</td>
 <td><span class="status partial">Partial</span></td>
-<td>Week 7 signatures, Week 8 verified identity, and the Week 9 server handshake signature give the beginner picture. TLS session keys are still shared by both sides.</td>
+<td>Week 7 signatures, Week 8 verified identity, and the Week 9 and Week 10 server handshake signatures give the beginner picture. TLS session keys are still shared by both sides.</td>
 </tr>
 <tr>
 <td>Identity of a public key</td>
 <td><span class="status mapped">Mapped</span></td>
-<td>The lab chain was verified, and the TLS 1.2 client accepted that chain for www.week8.lab.</td>
+<td>The lab chain was verified, and both the TLS 1.2 and TLS 1.3 clients accepted that chain for www.week8.lab.</td>
 </tr>
 <tr>
 <td>Replay / freshness</td>
 <td><span class="status mapped">Mapped</span></td>
-<td>TLS 1.2 client and server randoms make a replayed old handshake fail for a new visit.</td>
+<td>TLS client and server randoms, plus a fresh key share, make a replayed old handshake fail for a new visit.</td>
 </tr>
 <tr>
 <td>Safe key sharing</td>
 <td><span class="status mapped">Mapped</span></td>
-<td>Week 9 used ECDHE in a live handshake. Both sides computed session keys. The keys themselves were not sent.</td>
+<td>Week 9 used ECDHE, and Week 10 used key_share, in live handshakes. Both sides computed session keys. The keys themselves were not sent.</td>
 </tr>
 <tr>
 <td>TLS 1.3 comparison</td>
-<td><span class="status open">Open</span></td>
-<td>Week 10 theory is written. The TLS 1.3 lab still has to compare a live handshake with Week 9.</td>
+<td><span class="status mapped">Mapped</span></td>
+<td>Week 10 ran a live TLS 1.3 handshake and compared it with the Week 9 TLS 1.2 lab.</td>
 </tr>
 <tr>
 <td>Wireshark capture</td>
 <td><span class="status open">Open</span></td>
-<td>Saved for one later final project. The Week 9 OpenSSL dump already named the handshake.</td>
+<td>Saved for one later final project. The Week 9 and Week 10 OpenSSL dumps already named the handshake.</td>
 </tr>
 </table>
 </section>
 
 <section id="later" class="card">
-<h2>Part 13 — What later weeks will close</h2>
+<h2>Part 14 — What later weeks will close</h2>
 <table>
 <tr><th>Later week</th><th>What it adds</th><th>Open point it targets</th></tr>
 <tr>
 <td>Week 10 TLS 1.3</td>
-<td>Theory is ready. The later lab watches a live TLS 1.3 handshake</td>
+<td>Theory and the OpenSSL lab are done</td>
 <td>Compare TLS 1.2 and TLS 1.3</td>
 </tr>
 <tr>
@@ -816,14 +875,15 @@ Week 8 chain verify stays available as the identity check used by the TLS lab.
 <div class="note">
   Week 10 TLS 1.3 theory is in
   <a href="Week10/Week10_TLS13_Notes.html">Week10_TLS13_Notes.html</a>.
-  The TLS 1.3 lab comes after that theory.
+  The TLS 1.3 lab is in
+  <a href="Week10/Week10_TLS13_Lab_Notes.html">Week10_TLS13_Lab_Notes.html</a>.
   Availability remains outside these crypto weeks.
   Wireshark stays a later capture project.
 </div>
 </section>
 
 <section id="checklist" class="card">
-<h2>Part 14 — Weekly review checklist</h2>
+<h2>Part 15 — Weekly review checklist</h2>
 <p>
 Use these questions each week. Answer them from the notes of the week you just finished.
 </p>
@@ -845,13 +905,14 @@ Week 6 leftover: who sent the DH / ECDH / X25519 public value?
 Week 7 leftover: a valid signature still needs a trusted public key
 Week 8 leftover: use the verified chain in a live TLS handshake
 Week 9 leftover: compare TLS 1.2 with TLS 1.3
+Week 10 leftover: gather the same crypto jobs as wolfCrypt APIs
 </pre>
 </section>
 
 </main>
 
 <footer>
-Weeks 1–9 CIA and Open Points Review • Use this page each week to see what is mapped and what is still open
+Weeks 1–10 CIA and Open Points Review • Use this page each week to see what is mapped and what is still open
 </footer>
 
 </body>

@@ -17,8 +17,29 @@ Week10_TLS13_Notes.html
 Hands-on
 --------
 Theory comes first.
-The TLS 1.3 lab comes after this theory.
-The later lab will reuse the Week 8 certificates for www.week8.lab.
+The OpenSSL TLS 1.3 lab reused the Week 8 certificates for www.week8.lab.
+
+Lab files:
+  01_tls13_server.sh
+  02_tls13_handshake.sh
+  03_tls13_http.sh
+  Makefile
+  Week10_TLS13_Lab_Notes.html
+
+Run:
+  Terminal 1: make server
+  Terminal 2: make handshake
+              make http
+
+Lab result:
+  Protocol TLS 1.3
+  Cipher TLS_AES_128_GCM_SHA256
+  Server Temp Key X25519
+  Verification OK
+  Messages: ClientHello, ServerHello, EncryptedExtensions,
+            Certificate, CertificateVerify, Finished
+  HTTP GET /week10-step4 stayed out of the TLS dump
+  Encrypted records used outer type 17
 
 Two key pairs
 -------------
@@ -150,6 +171,6 @@ Key reminders
 - Handshake keys protect Stage 2. Application keys protect Stage 3.
 - After Finished, both sides make Master Secret from Handshake Secret.
 - Master Secret makes the application AES-GCM key and IV.
-- Force TLS 1.3 in the later lab.
-- Keep private keys out of notes, chat, and git.
+- Force TLS 1.3 in the lab, so the capture does not fall back to TLS 1.2.
+- Keep private keys and session secrets out of notes, chat, and git.
 - Wireshark stays a later capture project.

@@ -263,14 +263,14 @@
         Week 7 has RSA signatures, ECDSA on P-256, and the Ed25519 review.
         Week 8 has theory, generate, inspect, and chain verify.
         Week 9 has TLS 1.2 theory and the OpenSSL handshake lab.
-        Week 10 TLS 1.3 theory notes are ready. The TLS 1.3 lab comes after that theory.
+        Week 10 has TLS 1.3 theory and the OpenSSL handshake lab.
         Wireshark is saved for one later final project.
         Weeks 11 to 12 are still ahead.
       </p>
       <p>
         Weekly CIA review:
         <a href="src/CIA_Open_Points_Review.html"><code>src/CIA_Open_Points_Review.html</code></a>
-        maps confidentiality, integrity, availability, non-repudiation, and the open points after Weeks 1-9.
+        maps confidentiality, integrity, availability, non-repudiation, and the open points after Weeks 1-10.
       </p>
       <div class="table-wrap">
         <table>
@@ -327,7 +327,7 @@
           <tr>
             <td>Week 10</td>
             <td>TLS 1.3</td>
-            <td>Theory ready. Handshake lab still ahead</td>
+            <td>Complete. TLS 1.3 theory and OpenSSL handshake lab. Wireshark deferred</td>
           </tr>
           <tr>
             <td>Week 11</td>
@@ -786,7 +786,7 @@
 
       <div class="week">
         <h3>Week 10: TLS 1.3</h3>
-        <div class="status status-next">Theory ready</div>
+        <div class="status status-done">Complete and on track</div>
         <p><strong>Job:</strong> Learn how TLS 1.3 shortens the handshake and protects forward secrecy.</p>
         <p><strong>Topics:</strong> TLS 1.3 architecture, cipher suites, forward secrecy.</p>
         <p><strong>Learn:</strong></p>
@@ -800,8 +800,15 @@
           <li><a href="src/Week10/Week10_TLS13_Notes.html"><code>Week10_TLS13_Notes.html</code></a> — Week 10 TLS 1.3 stages, three questions, and call sequence</li>
           <li>Week 10 notes: <a href="src/Week10/Notes.txt"><code>src/Week10/Notes.txt</code></a></li>
         </ul>
+        <p><strong>Hands-on files:</strong></p>
+        <ul>
+          <li><a href="src/Week10/01_tls13_server.sh"><code>01_tls13_server.sh</code></a> — local TLS 1.3 server with the Week 8 leaf</li>
+          <li><a href="src/Week10/02_tls13_handshake.sh"><code>02_tls13_handshake.sh</code></a> — print ClientHello through Finished</li>
+          <li><a href="src/Week10/03_tls13_http.sh"><code>03_tls13_http.sh</code></a> — send HTTP after Finished and check that the request is protected</li>
+          <li>Lab notes: <a href="src/Week10/Week10_TLS13_Lab_Notes.html"><code>Week10_TLS13_Lab_Notes.html</code></a></li>
+        </ul>
         <p>
-          The OpenSSL TLS 1.3 lab comes after this theory.
+          Wireshark capture is saved for one later final project.
         </p>
         <p><strong>Outcome:</strong> Compare TLS 1.2 and TLS 1.3 with confidence.</p>
       </div>
@@ -933,12 +940,12 @@
 
     <footer>
       <p class="small-note">
-        Roadmap updated after Weeks 1 to 9. Weeks 1-9 are complete.
+        Roadmap updated after Weeks 1 to 10. Weeks 1-10 are complete.
         Week 6 has classic Diffie-Hellman, ECDH on P-256, and X25519.
         Week 7 has RSA signatures, ECDSA on P-256, and EdDSA / Ed25519.
         Week 8 has PKI theory, generate, inspect, and chain verify.
         Week 9 has TLS 1.2 theory and the OpenSSL handshake lab.
-        Week 10 TLS 1.3 theory notes are in src/Week10. The handshake lab comes after that theory.
+        Week 10 has TLS 1.3 theory and the OpenSSL handshake lab.
         Wireshark is saved for one later final project.
       </p>
     </footer>
